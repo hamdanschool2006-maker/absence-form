@@ -635,8 +635,29 @@ async function doLogin(){
 $('loginBtn').onclick=doLogin;
 $('pass').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
 const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','ttView','myTTView','genTTView','rosterView','phoneView','reportView'];
-function show(v){ VIEWS.forEach(x=>$(x).classList.toggle('hidden',x!==v)); window.scrollTo(0,0); }
-function logoutLocal(){ S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); TT=null; ROSTER=null; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
+function show(v){ VIEWS.forEach(x=>$(x).classList.toggle('hidden',x!==v)); window.scrollTo(0,0); navSync(v); }
+/* زر الرجوع في الهاتف (أو إيماءة الرجوع): يعود داخل البوابة خطوة للخلف بدل الخروج منها */
+let NAV_GUARD=false, NAV_IGNORE=false, NAV_POP=false;
+const curView=()=>VIEWS.find(x=>!$(x).classList.contains('hidden'));
+function navSync(v){
+  if(NAV_POP) return;
+  const root=(v==='homeView'||v==='loginView');
+  try{
+    if(!root&&!NAV_GUARD){ history.pushState({bm:1},''); NAV_GUARD=true; }
+    else if(root&&NAV_GUARD){ NAV_GUARD=false; NAV_IGNORE=true; history.back(); }
+  }catch(e){}
+}
+window.addEventListener('popstate',()=>{
+  if(NAV_IGNORE){ NAV_IGNORE=false; return; }
+  NAV_GUARD=false;
+  const v=curView(); if(!v||v==='homeView'||v==='loginView') return;
+  NAV_POP=true;
+  try{ const b=v==='recordView'?$('recBack'):$(v).querySelector('.back:not(#logoutBtn)'); if(b) b.click(); else show('homeView'); }
+  finally{ NAV_POP=false; }
+  const now=curView();
+  if(now&&now!=='homeView'&&now!=='loginView'){ try{ history.pushState({bm:1},''); NAV_GUARD=true; }catch(e){} }
+});
+function logoutLocal(){ S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
 // «رجوع للخلف» في رصد الغياب: من قائمة الطلاب يعود لاختيار الصف والشعبة، ومن الاختيار يعود للرئيسية
 $('recBack').onclick=()=>{
   if($('listWrap').innerHTML.trim()){
@@ -1294,9 +1315,17 @@ $('genPdfAll').onclick=()=>{
 let ROSTER=null, ROSTER_LOADING=null, PH={}, RPC={};
 const arCount=(n,one,few,many)=>n===1?one+' واحد':(n===2?(one==='طالب'?'طالبان':'شعبتان'):ar(n)+' '+(n>=3&&n<=10?few:many));
 const GNUM2={'السابع':7,'الثامن':8,'التاسع':9,'العاشر':10};
+// قوائم الطلاب تُحفظ في الجهاز فتظهر فورًا عند فتح البوابة، ثم تُحدَّث من الخادم في الخلفية مرة في كل جلسة
+let ROSTER_FRESH=false;
 function rosterLoad(){
-  if(ROSTER) return Promise.resolve(ROSTER);
-  if(!ROSTER_LOADING) ROSTER_LOADING=call('getRoster',S.token,'').then(r=>{ ROSTER=r; ROSTER_LOADING=null; return r; },e=>{ ROSTER_LOADING=null; throw e; });
+  if(!ROSTER){ try{ const c=JSON.parse(lget('absRoster')||'null'); if(c&&Array.isArray(c.r)&&c.r.length) ROSTER=c.r; }catch(e){} }
+  if(ROSTER&&ROSTER_FRESH) return Promise.resolve(ROSTER);
+  if(!ROSTER_LOADING) ROSTER_LOADING=call('getRoster',S.token,'').then(r=>{
+    const changed=!ROSTER||JSON.stringify(r)!==JSON.stringify(ROSTER);
+    ROSTER=r; ROSTER_FRESH=true; ROSTER_LOADING=null; lset('absRoster',JSON.stringify({r:r}));
+    if(changed&&!$('rosterView').classList.contains('hidden')){ try{ rsScope(); renderRoster(); }catch(e){} }
+    return r; },e=>{ ROSTER_LOADING=null; throw e; });
+  if(ROSTER){ ROSTER_LOADING.catch(()=>{}); return Promise.resolve(ROSTER); }
   return ROSTER_LOADING;
 }
 $('goRoster').onclick=async()=>{
@@ -1856,6 +1885,9 @@ document.addEventListener('visibilitychange',()=>{
   if(HIDDEN_AT&&Date.now()-HIDDEN_AT>4*60*1000){ try{ fetch(API_URL+'?w='+Date.now(),{method:'GET',mode:'no-cors'}).catch(()=>{}); }catch(e){} }
   HIDDEN_AT=0;
 });
+
+/* ---- حفظ ملفات البوابة في الجهاز: فتح أسرع وعمل أفضل مع الإنترنت الضعيف (النسخة الأحدث تُجلب دائمًا عند توفر الاتصال) ---- */
+if('serviceWorker' in navigator&&location.protocol==='https:'){ window.addEventListener('load',()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }); }
 
 /* ---- استعادة الجلسة ---- */
 (async()=>{
