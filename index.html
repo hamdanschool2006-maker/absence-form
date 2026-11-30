@@ -245,8 +245,6 @@ input[type=date].ctl::-webkit-date-and-time-value{text-align:right}
 .phsug .nf{padding:12px 14px;color:var(--muted)}
 .phor{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px;margin:22px 0 4px}
 .phor::before,.phor::after{content:"";flex:1;height:1px;background:var(--border)}
-.svsteps{margin:0;padding-right:26px;list-style:arabic-indic;line-height:1.9;font-size:16px}
-.svsteps li{margin:4px 0}
 .phc{margin-top:18px;background:var(--card);border-radius:28px;padding:24px 22px;text-align:center;box-shadow:0 8px 24px rgba(90,70,40,.08)}
 .phc .nm{font-family:"Amiri",serif;font-size:21px;font-weight:700;line-height:1.5}
 .phc .cl{color:var(--muted);font-size:15px;margin-top:2px}
@@ -341,10 +339,6 @@ input[type=date].ctl::-webkit-date-and-time-value{text-align:right}
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg></span>
         <b>تقارير العبارات الوصفية</b><small>تقرير أداء أي طالب في منتصف الفصل الدراسي</small>
       </button>
-      <button class="tile" id="goSurvey">
-        <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M16 5h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><path d="M8 12l2 2 4-4M8 18h8"/></svg></span>
-        <b>استبانة المعلم</b><small>استبانة استطلاع آراء أعضاء الهيئة التعليمية في البوابة التعليمية</small>
-      </button>
     </div>
     <details class="install" id="installCard">
       <summary>أضف بوابة المعلم إلى الشاشة الرئيسية للهاتف</summary>
@@ -423,26 +417,6 @@ input[type=date].ctl::-webkit-date-and-time-value{text-align:right}
       <div class="dayname" id="rsScope" style="text-align:center"></div>
     </div>
     <div id="rosterWrap"></div>
-    <button class="back" data-home>› رجوع للخلف</button>
-  </section>
-
-  <!-- استبانة المعلم -->
-  <section id="surveyView" class="hidden">
-    <h2 class="title">استبانة المعلم</h2>
-    <div class="who">تُعبَّأ في البوابة التعليمية باسم المستخدم الخاص بك.</div>
-    <div id="svWrap"><div class="empty">جارٍ التحميل…</div></div>
-    <div class="me" style="margin-top:16px">
-      <h3 style="margin:0 0 6px">خطوات التعبئة</h3>
-      <ol class="svsteps">
-        <li>اضغط <b>«فتح الاستبانة في البوابة التعليمية»</b> وادخل باسم المستخدم وكلمة المرور.</li>
-        <li>في صفحة <b>«استبانات تطوير الأداء»</b> اضغط <b>«عرض»</b>.</li>
-        <li>اضغط أيقونة <b>الإضافة (+)</b>.</li>
-        <li>من قائمة «الاستمارة» اختر: <b>استبانة استطلاع آراء أعضاء الهيئة التعليمية في الحياة المدرسية ٢٠٢٦ / ٢٠٢٧</b>.</li>
-        <li>في تبويب <b>«بنود الاستمارة»</b> اختر تقديرًا لكل البنود حتى آخرها، ولا تترك أي بند «غير مقيم».</li>
-        <li>افتح تبويب <b>«حقول الاستمارة»</b> واكتب <b>المقترحات</b> (مطلوبة، حتى ١٠٠٠ حرف).</li>
-        <li>اضغط <b>«حفظ»</b>.</li>
-      </ol>
-    </div>
     <button class="back" data-home>› رجوع للخلف</button>
   </section>
 
@@ -660,7 +634,7 @@ async function doLogin(){
 }
 $('loginBtn').onclick=doLogin;
 $('pass').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
-const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','ttView','myTTView','genTTView','rosterView','phoneView','reportView','surveyView'];
+const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','ttView','myTTView','genTTView','rosterView','phoneView','reportView'];
 function show(v){ VIEWS.forEach(x=>$(x).classList.toggle('hidden',x!==v)); window.scrollTo(0,0); }
 function logoutLocal(){ S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); TT=null; ROSTER=null; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
 // «رجوع للخلف» في رصد الغياب: من قائمة الطلاب يعود لاختيار الصف والشعبة، ومن الاختيار يعود للرئيسية
@@ -744,7 +718,6 @@ function startApp(){
   if(!t.value) t.value=S.today;
   if(!f.value){ const x=new Date(S.today+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()-6); f.value=x.toISOString().slice(0,10); }
   prefetch();
-  setTimeout(goAfterLogin,0);
 }
 // تحميل الجدول المدرسي وقائمة الطلاب في الخلفية بعد ظهور الصفحة، فتُفتح الأقسام فورًا عند الضغط عليها
 let PREF_T=0;
@@ -788,35 +761,6 @@ function bindKv(w){
   w.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copyText($(b.dataset.copy).dataset.v));
   w.querySelectorAll('[data-eye]').forEach(b=>b.onclick=()=>{ const e=$(b.dataset.eye), shown=b.textContent==='إخفاء';
     e.textContent=shown?'••••••••':e.dataset.v; b.textContent=shown?'إظهار':'إخفاء'; });
-}
-
-/* ---- استبانة المعلم ---- */
-// عنوان صفحة «استبانات تطوير الأداء» في البوابة التعليمية: بعد الدخول تفتح الصفحة مباشرة
-const SURVEY_URL='https://moe.gov.om/SMS/Questionaires/QuestionaireMain.aspx';
-function renderSurvey(err){
-  const w=$('svWrap'); if(!w) return;
-  if(!SYS){ w.innerHTML=err?'<div class="empty">'+esc(err)+'</div>':'<div class="empty">جارٍ التحميل…</div>'; return; }
-  w.innerHTML='<div class="me"><h3>بيانات دخولك للبوابة التعليمية</h3>'+
-    kv('اسم المستخدم',SYS.portalUser,{empty:'غير متوفر لدينا — اطلبه من قسم «الأنظمة»'})+
-    (SYS.portalPw?kv('كلمة المرور',SYS.portalPw,{secret:true}):'<div class="hint">كلمة المرور غير مسجلة لدينا. استخدم كلمتك الحالية، أو احصل عليها من قسم «الأنظمة».</div>')+
-    '<div class="acts"><a class="act go" href="'+SURVEY_URL+'" target="_blank" rel="noopener">فتح الاستبانة في البوابة التعليمية</a></div></div>';
-  bindKv(w);
-}
-async function openSurvey(){
-  show('surveyView'); renderSurvey();
-  if(!SYS){
-    if(READY){ try{ await READY; }catch(e){} }
-    try{ if(!SYS) SYS=await call('getMySystems',S.token); }catch(e){ renderSurvey(msg(e)); handleErr(e); return; }
-    renderSurvey();
-  }
-}
-$('goSurvey').onclick=openSurvey;
-// رابط مباشر للقسم: …/absence-form/?go=istibana (يفتح القسم بعد الدخول)
-let GO_AFTER=(()=>{ try{ return new URLSearchParams(location.search).get('go')||''; }catch(e){ return ''; } })();
-function goAfterLogin(){
-  if(GO_AFTER!=='istibana'||!S.token||S.viewAs) return;
-  GO_AFTER=''; try{ history.replaceState(null,'',location.pathname); }catch(e){}
-  openSurvey();
 }
 
 /* ---- الأنظمة ---- */
