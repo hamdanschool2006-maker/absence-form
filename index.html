@@ -1063,7 +1063,7 @@ async function exportStats(){
   if(typeof XLSX==='undefined'){ toast('تعذر تحميل أداة Excel، تحقق من الإنترنت.',true); return; }
   const c=r.counts;
   const data=[
-    ['سجل دخول المعلمين — مدرسة الشيخ حمدان بن خميس اليوسفي (7-10)'],
+    ['متابعة رصد الغياب — مدرسة الشيخ حمدان بن خميس اليوسفي (7-10)'],
     ['التاريخ', r.date, 'اليوم', r.day],
     ['رصد الغياب', c.done, 'لم يرصد', c.none, 'المجموع', r.rows.length],
     [],
@@ -1078,8 +1078,8 @@ async function exportStats(){
   ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:5}}];
   ws['!autofilter']={ref:'A5:F'+data.length};
   const wb=XLSX.utils.book_new(); wb.Workbook={Views:[{RTL:true}]};
-  XLSX.utils.book_append_sheet(wb,ws,'سجل الدخول');
-  XLSX.writeFile(wb,'سجل_دخول_المعلمين_'+r.date+'.xlsx');
+  XLSX.utils.book_append_sheet(wb,ws,'متابعة رصد الغياب');
+  XLSX.writeFile(wb,'متابعة_رصد_الغياب_'+r.date+'.xlsx');
 }
 
 /* ---- سجل الغياب ---- */
