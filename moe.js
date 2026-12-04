@@ -4,9 +4,13 @@
 (function () {
   'use strict';
   if (window.__hmMoe) { window.__hmMoe.show(); return; }
-  var API = 'https://script.google.com/macros/s/AKfycbz40K2J9UpT7Qc6E3Nfhywqs3LdnX9wAHUZ64fo-kbF1Rp9seJIJ-2TUpUJbjLZo1-duw/exec';
+  /* إعدادات المدرسة: يمررها زر المدرسة في window.HM_MOE_CFG = { api, grades, name }.
+     بدونها يعمل الزر على مدرسة الشيخ حمدان كما كان (الزر القديم المثبت لا يحتاج أي تغيير). */
+  var CFG = window.HM_MOE_CFG || {};
+  var API = CFG.api || 'https://script.google.com/macros/s/AKfycbz40K2J9UpT7Qc6E3Nfhywqs3LdnX9wAHUZ64fo-kbF1Rp9seJIJ-2TUpUJbjLZo1-duw/exec';
+  var TOK = CFG.api ? 'hmMoeTok_' + CFG.api.replace(/\W/g, '').slice(-12) : 'hmMoeTok';
   var SAVED_TXT = 'تم تسجيل الحضور والغياب';
-  var GRADES = ['السابع', 'الثامن', 'التاسع', 'العاشر'];
+  var GRADES = (CFG.grades && CFG.grades.length) ? CFG.grades : ['السابع', 'الثامن', 'التاسع', 'العاشر'];
   var AR = '٠١٢٣٤٥٦٧٨٩';
   var ar = function (n) { return String(n).replace(/\d/g, function (d) { return AR[d]; }); };
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -55,7 +59,7 @@
       var b = $('hmLg'); b.disabled = true; b.textContent = 'جارٍ الدخول…';
       api('login', [$('hmCiv').value.trim(), $('hmPw').value, false]).then(function (r) {
         if (r.canLog === false) { loginView('ليست لديك صلاحية «سجل الغياب» في بوابة المعلم.'); return; }
-        sset('hmMoeTok', r.token); sset('hmMoeName', r.name); start();
+        sset(TOK, r.token); sset('hmMoeName', r.name); start();
       }).catch(function (e) { loginView(e.message); });
     };
     $('hmPw').onkeydown = function (e) { if (e.key === 'Enter') $('hmLg').click(); };
@@ -122,7 +126,7 @@
   function lget(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lset(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function start() {
-    if (!sget('hmMoeTok')) { loginView(''); return; }
+    if (!sget(TOK)) { loginView(''); return; }
     var MG = minGrades(), avail = GRADES.filter(function (g) { return MG[g]; });
     if (!avail.length) { bd.innerHTML = '<div class="er">لم تظهر قائمة الصفوف في الصفحة بعد. انتظر لحظة ثم اضغط «تحديث».</div><button class="btn g" id="hmRe">تحديث</button>'; $('hmRe').onclick = start; return; }
     var today = toYmd($('txtDate').value) || new Date().toISOString().slice(0, 10);
@@ -156,9 +160,9 @@
   }
   function fetchData(grades, f, t, MG) {
     bd.innerHTML = '<div>جارٍ إحضار الغياب من بوابة المعلم…</div>';
-    api('moeAbsencesRange', [sget('hmMoeTok'), f, t, grades]).then(function (r) { DATA = r; review(grades, MG); })
+    api('moeAbsencesRange', [sget(TOK), f, t, grades]).then(function (r) { DATA = r; review(grades, MG); })
       .catch(function (e) {
-        if (/انتهت الجلسة|سجّل الدخول/.test(e.message)) { sset('hmMoeTok', null); loginView(e.message); return; }
+        if (/انتهت الجلسة|سجّل الدخول/.test(e.message)) { sset(TOK, null); loginView(e.message); return; }
         bd.innerHTML = '<div class="er">' + esc(e.message) + '</div><button class="btn g" id="hmRe">رجوع</button>'; $('hmRe').onclick = start;
       });
   }

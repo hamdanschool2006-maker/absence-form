@@ -60,7 +60,12 @@ ol{padding-right:22px;margin:6px 0}li{margin:6px 0}
   <p class="note">مدرسة الشيخ حمدان بن خميس اليوسفي (٧-١٠) صباحي</p>
 </main>
 <script>
-document.getElementById('bm').href="javascript:(function(){var s=document.createElement('script');s.charset='utf-8';s.src='https://hamdanschool2006-maker.github.io/absence-form/moe.js?v='+Date.now();s.onerror=function(){alert('تعذر تحميل زر بوابة المعلم. تحقق من الإنترنت.');};document.body.appendChild(s);})();";
+/* لمدرسة أخرى: املأ MOE_CFG برابط سكربت بوابة المعلم لتلك المدرسة وصفوفها، وMOE_JS برابط ملف moe.js في مستودعها.
+   تركه null يبني زر مدرسة الشيخ حمدان كما كان تمامًا. */
+var MOE_CFG = null;   // مثال: { api: 'https://script.google.com/macros/s/.../exec', grades: ['الخامس','السادس'], name: 'مدرسة ...' }
+var MOE_JS = 'https://hamdanschool2006-maker.github.io/absence-form/moe.js';
+var pre = MOE_CFG ? 'window.HM_MOE_CFG=' + JSON.stringify(MOE_CFG) + ';' : '';
+document.getElementById('bm').href = "javascript:(function(){" + pre + "var s=document.createElement('script');s.charset='utf-8';s.src='" + MOE_JS + "?v='+Date.now();s.onerror=function(){alert('تعذر تحميل زر بوابة المعلم. تحقق من الإنترنت.');};document.body.appendChild(s);})();";
 </script>
 </body>
 </html>
