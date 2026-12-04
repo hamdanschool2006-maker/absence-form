@@ -392,7 +392,7 @@ input[type=date].ctl::-webkit-date-and-time-value{text-align:right}
       </button>
       <button class="tile hidden" id="goNotify">
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/><path d="M9 10h6M9 13.5h4"/></svg></span>
-        <b>إشعارات الغياب</b><small>إرسال رسالة واتساب لأولياء أمور الطلاب الغائبين</small>
+        <b>إشعارات الغياب</b><small>رسالة واتساب لأولياء أمور الغائبين يومًا كاملًا</small>
       </button>
     </div>
     <button class="back" data-home>› رجوع للخلف</button>
@@ -565,12 +565,12 @@ input[type=date].ctl::-webkit-date-and-time-value{text-align:right}
           <button type="button" class="nchip" data-tok="{اسم_الطالب}">اسم الطالب</button>
           <button type="button" class="nchip" data-tok="{الصف}">الصف</button>
           <button type="button" class="nchip" data-tok="{الشعبة}">الشعبة</button>
-          <button type="button" class="nchip" data-tok="{الغياب}">نوع الغياب والحصص</button>
-          <button type="button" class="nchip" data-tok="{اليوم}">اليوم</button>
+                    <button type="button" class="nchip" data-tok="{اليوم}">اليوم</button>
           <button type="button" class="nchip" data-tok="{التاريخ}">التاريخ</button>
         </div>
         <button type="button" class="back" id="ntReset" style="margin:12px 0 0;font-size:15px">استعادة النص الأصلي</button>
       </div>
+      <div class="dayname">تظهر فقط أسماء الطلاب المرصود غيابهم يومًا كاملًا.</div>
       <button class="btn" id="ntBtn">عرض الغائبين</button>
     </div>
     <div id="ntWrap"></div>
@@ -840,14 +840,14 @@ $('ntBtn').onclick=async()=>{
   const b=$('ntBtn'); b.disabled=true; b.textContent='جارٍ التحميل…';
   try{
     const r=await call('absenceNotices',S.token,d);
-    NT.date=r.date; NT.day=r.day; NT.list=r.list||[];
+    NT.date=r.date; NT.day=r.day; NT.list=(r.list||[]).filter(x=>x.full);   // غياب يوم كامل فقط
     ntRender(true);
   }catch(e){ handleErr(e); }
   finally{ b.disabled=false; b.textContent='عرض الغائبين'; }
 };
 function ntRender(scroll){
   const w=$('ntWrap'), L=NT.list;
-  if(!L.length){ w.innerHTML='<div class="empty" style="margin-top:20px">لا يوجد غياب مرصود في هذا التاريخ.</div>'; return; }
+  if(!L.length){ w.innerHTML='<div class="empty" style="margin-top:20px">لا يوجد غياب يوم كامل مرصود في هذا التاريخ.</div>'; return; }
   const ok=L.filter(x=>x.wa), sent=ok.filter(x=>x.sent).length, left=ok.length-sent, bad=L.length-ok.length;
   let h='<div class="nsum"><span>أُرسلت <b>'+ar(sent)+'</b> من <b>'+ar(ok.length)+'</b> — '+esc(NT.day)+' '+fmtDate(NT.date)+'</span>'+(bad?'<span>'+ar(bad)+' بدون رقم صالح</span>':'')+'</div>';
   h+='<div class="nbar"><span style="width:'+(ok.length?Math.round(sent/ok.length*100):0)+'%"></span></div>';
