@@ -118,6 +118,25 @@ input[type=date].ctl::-webkit-date-and-time-value{text-align:right}
 .day{margin:26px 4px 10px;display:flex;justify-content:space-between;align-items:baseline}
 .day h3{font-family:"Amiri",serif;font-size:21px;margin:0}
 .day span{color:var(--muted);font-size:14px}
+/* إشعارات الغياب (واتساب) */
+.ntxt{width:100%;min-height:150px;background:#fff;border:2px solid var(--border);border-radius:16px;padding:12px 14px;font-size:15px;line-height:1.8;resize:vertical}
+.nchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.nchip{border:1.5px solid var(--border);background:var(--field);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:500}
+.nnote{background:var(--maroon-soft);color:var(--ink);border-radius:18px;padding:12px 16px;font-size:15px;margin:0 0 16px;text-align:center}
+.nsum{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin:26px 4px 8px;color:var(--muted);font-size:15px}
+.nsum b{color:var(--ink)}
+.nbar{height:7px;background:var(--field);border-radius:99px;overflow:hidden;margin:0 4px 6px}
+.nbar span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--g1),var(--g2));transition:width .25s}
+.nrow{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:20px;padding:13px 14px;margin-bottom:10px;border:2px solid transparent}
+.nrow.sent{opacity:.55}
+.nrow.bad{border:2px dashed #e2bdb8}
+.nrow .nm{flex:1;min-width:0}
+.nrow .nm b{display:block;font-weight:500;font-size:16.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nrow .nm small{color:var(--muted);font-size:13.5px}
+.nrow .nm em{color:var(--maroon);font-style:normal;font-size:13.5px;display:block}
+.nsend{flex-shrink:0;border:0;border-radius:14px;padding:9px 14px;background:#1f8f4e;color:#fff;font-weight:700;font-size:14.5px}
+.nsend.done{background:var(--muted)}
+.nsend:disabled{background:none;color:var(--maroon);padding:9px 2px}
 .rec2{background:var(--card);border-radius:18px;padding:12px 16px;margin-bottom:8px}
 .rec2 .t{display:flex;justify-content:space-between;gap:10px;font-weight:500}
 .rec2 .t em{font-style:normal;color:var(--muted);font-weight:400;font-size:14px;white-space:nowrap}
@@ -375,6 +394,10 @@ input[type=date].ctl::-webkit-date-and-time-value{text-align:right}
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/><path d="M9 9h6M12 6v6"/></svg></span>
         <b>زر البوابة التعليمية</b><small>تثبيت زر إدخال الغياب في البوابة التعليمية على متصفح الحاسوب</small>
       </a>
+      <button class="tile hidden" id="goNotify">
+        <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/><path d="M9 10h6M9 13.5h4"/></svg></span>
+        <b>إشعارات الغياب</b><small>إرسال رسالة واتساب لأولياء أمور الطلاب الغائبين</small>
+      </button>
     </div>
     <button class="back" data-home>› رجوع للخلف</button>
   </section>
@@ -533,6 +556,30 @@ input[type=date].ctl::-webkit-date-and-time-value{text-align:right}
     <div id="logWrap"></div>
     <button class="back" data-abs>› رجوع للخلف</button>
   </section>
+  <!-- إشعارات الغياب (واتساب) -->
+  <section id="notifyView" class="hidden">
+    <h2 class="title">إشعارات الغياب</h2>
+    <p class="nnote">تأكد أن واتساب المفتوح على هذا الجهاز هو رقم المدرسة <b dir="ltr">77464282</b>. كل زر «إرسال» يفتح واتساب برسالة جاهزة، ثم تضغط «إرسال» داخل واتساب.</p>
+    <div class="card">
+      <div class="field"><label for="ntDate">تاريخ الغياب</label><input class="ctl" type="date" id="ntDate"><div class="dayname" id="ntDay"></div></div>
+      <div class="field"><label for="ntText">نص الرسالة</label>
+        <textarea class="ntxt" id="ntText"></textarea>
+        <div class="dayname">اضغط أي خانة لإضافتها، وتُستبدل تلقائيًا لكل طالب:</div>
+        <div class="nchips">
+          <button type="button" class="nchip" data-tok="{اسم_الطالب}">اسم الطالب</button>
+          <button type="button" class="nchip" data-tok="{الصف}">الصف</button>
+          <button type="button" class="nchip" data-tok="{الشعبة}">الشعبة</button>
+          <button type="button" class="nchip" data-tok="{الغياب}">نوع الغياب والحصص</button>
+          <button type="button" class="nchip" data-tok="{اليوم}">اليوم</button>
+          <button type="button" class="nchip" data-tok="{التاريخ}">التاريخ</button>
+        </div>
+        <button type="button" class="back" id="ntReset" style="margin:12px 0 0;font-size:15px">استعادة النص الأصلي</button>
+      </div>
+      <button class="btn" id="ntBtn">عرض الغائبين</button>
+    </div>
+    <div id="ntWrap"></div>
+    <button class="back" data-abs>› رجوع للخلف</button>
+  </section>
   <footer class="credit">تصميم أ. عبدالله الشكيلي<span>أخصائي أنظمة مدرسية</span></footer>
 </div>
 
@@ -558,8 +605,9 @@ async function resumeSession(){
 function setSession(r){
   if(r.sys){ SYS=r.sys; S.job=r.sys.job||''; S.fileNo=r.sys.fileNo||''; }
   S.admin=r.admin===true; S.viewAs=r.viewAs?r.name:''; store('absAdmin',S.admin?'1':null); store('absViewAs',S.viewAs||null);
+  S.notify=r.notify===true; store('absNotify',S.notify?'1':null);
   if(!S.viewAs) lset('absProfile',JSON.stringify({name:r.name,civil:r.civil||'',canLog:r.canLog!==false,canStats:r.canStats===true,
-    classes:r.classes||[],job:S.job||'',fileNo:S.fileNo||'',admin:S.admin}));
+    classes:r.classes||[],job:S.job||'',fileNo:S.fileNo||'',admin:S.admin,notify:S.notify}));
   S.token=r.token; S.name=r.name; S.civil=r.civil||''; store('absCivil',S.civil); S.classes=r.classes; S.today=r.today; S.canLog=r.canLog!==false; S.canStats=r.canStats===true;
   store('absToken',r.token); store('absName',r.name); store('absLog',S.canLog?'1':'0'); store('absStats',S.canStats?'1':'0');
   // إحصائية الدخول تُرسل في الخلفية بعد ظهور الصفحة، فلا ينتظرها المعلم
@@ -634,7 +682,7 @@ async function doLogin(){
 }
 $('loginBtn').onclick=doLogin;
 $('pass').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
-const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','ttView','myTTView','genTTView','rosterView','phoneView','reportView'];
+const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','ttView','myTTView','genTTView','rosterView','phoneView','reportView','notifyView'];
 function show(v){ VIEWS.forEach(x=>$(x).classList.toggle('hidden',x!==v)); window.scrollTo(0,0); navSync(v); }
 /* زر الرجوع في الهاتف (أو إيماءة الرجوع): يعود داخل البوابة خطوة للخلف بدل الخروج منها */
 let NAV_GUARD=false, NAV_IGNORE=false, NAV_POP=false;
@@ -657,7 +705,7 @@ window.addEventListener('popstate',()=>{
   const now=curView();
   if(now&&now!=='homeView'&&now!=='loginView'){ try{ history.pushState({bm:1},''); NAV_GUARD=true; }catch(e){} }
 });
-function logoutLocal(){ S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
+function logoutLocal(){ S.notify=false; store('absNotify',null); if($('ntWrap')) $('ntWrap').innerHTML=''; S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
 // «رجوع للخلف» في رصد الغياب: من قائمة الطلاب يعود لاختيار الصف والشعبة، ومن الاختيار يعود للرئيسية
 $('recBack').onclick=()=>{
   if($('listWrap').innerHTML.trim()){
@@ -670,7 +718,7 @@ $('recBack').onclick=()=>{
   backToAbs();
 };
 // قسم رصد الغياب: إن لم يكن للمعلم إلا «رصد الغياب» يُفتح مباشرة دون قائمة وسيطة
-function absHasHub(){ return S.canLog||S.canStats; }
+function absHasHub(){ return S.canLog||S.canStats||S.notify; }
 function backToAbs(){ show(absHasHub()?'absView':'homeView'); }
 $('goAbs').onclick=()=>{ if(absHasHub()) show('absView'); else show('recordView'); };
 document.querySelectorAll('[data-abs]').forEach(b=>b.onclick=()=>backToAbs());
@@ -731,6 +779,7 @@ function startApp(){
   renderMe(); loadMe(); vaSync();
   $('goLog').classList.toggle('hidden',!S.canLog); $('goMoe').classList.toggle('hidden',!S.canLog);
   $('goStats').classList.toggle('hidden',!S.canStats);
+  $('goNotify').classList.toggle('hidden',!S.notify);
   const sd=$('stDate'); sd.max=S.today; if(!sd.value) sd.value=S.today; stShowDay();
   fillGrades();
   const d=$('date'); d.max=S.today; if(!d.value) d.value=S.today; showDay();
@@ -753,6 +802,77 @@ function prefetch(){
   },4000);
 }
 $('goRecord').onclick=()=>show('recordView');
+
+/* ---- إشعارات الغياب (واتساب — إرسال يدوي من رقم المدرسة) ----
+ يجمع الخادم كل غياب رُصد في التاريخ المختار (طالب واحد لكل سطر) مع رقم ولي أمره.
+ كل زر يفتح واتساب برسالة جاهزة، وكل رسالة تُسجَّل في ورقة «سجل الرسائل» فلا تتكرر لنفس الطالب في نفس اليوم. */
+const NT_DEFAULT='السلام عليكم ورحمة الله وبركاته\nولي أمر الطالب/ {اسم_الطالب} المحترم\nنحيطكم علمًا بأن ابنكم ({الصف}/{الشعبة}) {الغياب} يوم {اليوم} الموافق {التاريخ}.\nنرجو التواصل مع إدارة المدرسة في حال وجود عذر.\nمع خالص التحية\nإدارة مدرسة الشيخ حمدان بن خميس اليوسفي';
+const NT={date:'',day:'',list:[],busy:false};
+const ntText=()=>$('ntText').value;
+function ntInit(){
+  const d=$('ntDate'); d.max=S.today; if(!d.value) d.value=S.today; ntShowDay();
+  if(!$('ntText').value) $('ntText').value=lget('absNtText')||NT_DEFAULT;
+}
+function ntShowDay(){ const v=$('ntDate').value; if(!v){$('ntDay').textContent='';return;} const [y,m,d]=v.split('-').map(Number); $('ntDay').textContent='يوم '+DAYS[new Date(Date.UTC(y,m-1,d)).getUTCDay()]; }
+$('ntDate').onchange=()=>{ ntShowDay(); $('ntWrap').innerHTML=''; NT.list=[]; };
+$('ntText').oninput=()=>{ const v=ntText(); lset('absNtText',v===NT_DEFAULT?null:v); };
+$('ntReset').onclick=()=>{ $('ntText').value=NT_DEFAULT; lset('absNtText',null); if(NT.list.length) ntRender(); };
+document.querySelectorAll('#notifyView .nchip').forEach(b=>b.onclick=()=>{
+  const ta=$('ntText'), tok=b.dataset.tok, a=ta.selectionStart??ta.value.length, z=ta.selectionEnd??ta.value.length;
+  ta.value=ta.value.slice(0,a)+tok+ta.value.slice(z); ta.focus(); ta.selectionStart=ta.selectionEnd=a+tok.length; ta.oninput();
+});
+$('goNotify').onclick=()=>{ if(!S.notify) return; ntInit(); show('notifyView'); };
+function ntAbsText(x){
+  if(x.full) return 'تغيّب عن المدرسة يومًا كاملًا';
+  const p=x.periods.map(n=>ar(n)).join('، ');
+  return x.periods.length===1?'تغيّب عن الحصة '+p:'تغيّب عن الحصص '+p;
+}
+function ntFill(text,x){
+  return text.replace(/\{اسم_الطالب\}/g,x.name).replace(/\{الصف\}/g,x.grade).replace(/\{الشعبة\}/g,ar(x.section))
+    .replace(/\{الغياب\}/g,ntAbsText(x)).replace(/\{اليوم\}/g,NT.day).replace(/\{التاريخ\}/g,fmtDate(NT.date));
+}
+$('ntBtn').onclick=async()=>{
+  const d=$('ntDate').value; if(!d){ toast('حدد التاريخ.',true); return; }
+  if(!ntText().trim()){ toast('اكتب نص الرسالة.',true); return; }
+  const b=$('ntBtn'); b.disabled=true; b.textContent='جارٍ التحميل…';
+  try{
+    const r=await call('absenceNotices',S.token,d);
+    NT.date=r.date; NT.day=r.day; NT.list=r.list||[];
+    ntRender(true);
+  }catch(e){ handleErr(e); }
+  finally{ b.disabled=false; b.textContent='عرض الغائبين'; }
+};
+function ntRender(scroll){
+  const w=$('ntWrap'), L=NT.list;
+  if(!L.length){ w.innerHTML='<div class="empty" style="margin-top:20px">لا يوجد غياب مرصود في هذا التاريخ.</div>'; return; }
+  const ok=L.filter(x=>x.wa), sent=ok.filter(x=>x.sent).length, left=ok.length-sent, bad=L.length-ok.length;
+  let h='<div class="nsum"><span>أُرسلت <b>'+ar(sent)+'</b> من <b>'+ar(ok.length)+'</b> — '+esc(NT.day)+' '+fmtDate(NT.date)+'</span>'+(bad?'<span>'+ar(bad)+' بدون رقم صالح</span>':'')+'</div>';
+  h+='<div class="nbar"><span style="width:'+(ok.length?Math.round(sent/ok.length*100):0)+'%"></span></div>';
+  h+='<button class="btn" id="ntNext" style="margin:12px 0 18px"'+(left?'':' disabled')+'>'+(left?'إرسال التالي ↗ (متبقٍ '+ar(left)+')':'تم إرسال الكل ✓')+'</button>';
+  h+='<div class="dayname" style="margin:0 4px 10px">معاينة: '+esc(L[0].name)+'</div><div class="nnote" style="text-align:right;white-space:pre-wrap">'+esc(ntFill(ntText(),L[0]))+'</div>';
+  h+=L.map((x,i)=>{
+    const btn=!x.wa?'<button class="nsend" disabled>لا يوجد رقم</button>'
+      :'<button class="nsend'+(x.sent?' done':'')+'" data-i="'+i+'">'+(x.sent?'أُرسلت ✓':'إرسال ↗')+'</button>';
+    return '<div class="nrow'+(x.sent?' sent':'')+(x.wa?'':' bad')+'"><div class="nm"><b>'+esc(x.name)+'</b>'+
+      '<small>'+esc(x.grade)+' / '+ar(esc(x.section))+' · <span dir="ltr">'+esc(x.phone||'—')+'</span></small>'+
+      '<em>'+esc(x.full?'يوم كامل':'الحصص: '+x.periods.map(n=>ar(n)).join('، '))+(x.sent?' — أُرسلت '+esc(x.sent):'')+'</em></div>'+btn+'</div>';
+  }).join('');
+  w.innerHTML=h;
+  w.querySelectorAll('.nsend[data-i]').forEach(b=>b.onclick=()=>ntSend(Number(b.dataset.i)));
+  $('ntNext').onclick=()=>{ const i=NT.list.findIndex(x=>x.wa&&!x.sent); if(i>-1) ntSend(i); };
+  if(scroll) w.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function ntSend(i){
+  const x=NT.list[i]; if(!x||!x.wa) return;
+  if(x.sent && !confirm('سبق إرسال إشعار لهذا الطالب ('+x.sent+'). إرساله مرة أخرى؟')) return;
+  const text=ntFill(ntText(),x);
+  window.open('https://wa.me/'+x.wa+'?text='+encodeURIComponent(text),'_blank');
+  const first=!x.sent;
+  x.sent=x.sent||new Date(Date.now()+240*60000).toISOString().slice(0,16).replace('T',' ');
+  ntRender();
+  if(first) call('logNotice',S.token,{date:NT.date,grade:x.grade,section:x.section,name:x.name,id:x.id,phone:x.phone,full:x.full,periods:x.periods,text:text})
+    .catch(e=>toast('فُتحت الرسالة، لكن تعذّر تسجيلها في «سجل الرسائل»: '+msg(e),true));
+}
 $('goLog').onclick=()=>{ if(S.canLog) show('logView'); };   // الصلاحية تُحدَّث مع كل رد من الخادم، فلا حاجة لطلب إضافي هنا
 
 /* ---- بيانات المعلم في الصفحة الرئيسية ---- */
@@ -1898,7 +2018,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){ window.addEventL
   else if(ios) $('osAnd').classList.add('hidden');
   else if(and) $('osIos').classList.add('hidden');
 
-  let t=null; try{ t=sessionStorage.getItem('absToken'); S.name=sessionStorage.getItem('absName')||''; S.civil=sessionStorage.getItem('absCivil')||''; S.canLog=sessionStorage.getItem('absLog')!=='0'; S.canStats=sessionStorage.getItem('absStats')==='1'; S.admin=sessionStorage.getItem('absAdmin')==='1'; S.viewAs=sessionStorage.getItem('absViewAs')||''; }catch(e){}
+  let t=null; try{ t=sessionStorage.getItem('absToken'); S.name=sessionStorage.getItem('absName')||''; S.civil=sessionStorage.getItem('absCivil')||''; S.canLog=sessionStorage.getItem('absLog')!=='0'; S.canStats=sessionStorage.getItem('absStats')==='1'; S.admin=sessionStorage.getItem('absAdmin')==='1'; S.viewAs=sessionStorage.getItem('absViewAs')||''; S.notify=sessionStorage.getItem('absNotify')==='1'; }catch(e){}
   let prof=null; try{ prof=JSON.parse(lget('absProfile')||'null'); }catch(e){ prof=null; }
   const remembered=!!lget('absRemember');
   const muscatToday=()=>new Date(Date.now()+240*60000).toISOString().slice(0,10);
@@ -1906,12 +2026,12 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){ window.addEventL
   const instant=()=>{
     if(!prof) return false;
     S.name=S.name||prof.name; S.civil=S.civil||prof.civil; S.job=prof.job; S.fileNo=prof.fileNo;
-    if(!t){ S.canLog=prof.canLog; S.canStats=prof.canStats; S.admin=prof.admin===true; }
+    if(!t){ S.canLog=prof.canLog; S.canStats=prof.canStats; S.admin=prof.admin===true; S.notify=prof.notify===true; }
     S.classes=prof.classes||[]; S.today=muscatToday();
     startApp(); return true;
   };
   const afterRestore=()=>{ S.restoring=false; fillGrades(); fillLogGrades(); renderMe(); if(!SYS) loadMe();
-    $('goLog').classList.toggle('hidden',!S.canLog); $('goMoe').classList.toggle('hidden',!S.canLog); $('goStats').classList.toggle('hidden',!S.canStats);
+    $('goLog').classList.toggle('hidden',!S.canLog); $('goMoe').classList.toggle('hidden',!S.canLog); $('goStats').classList.toggle('hidden',!S.canStats); $('goNotify').classList.toggle('hidden',!S.notify);
     vaSync(); };   // خانة «عرض صفحة معلم» تظهر بعد التحقق من الصلاحية من الخادم
   const backToLogin=(m)=>{ S.restoring=false; READY=null; logoutLocal(); if(m) $('loginErr').textContent=m; };
 
