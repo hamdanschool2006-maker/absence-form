@@ -54,6 +54,73 @@ li{margin:6px 0}
 .tip a{color:var(--maroon);font-weight:700}
 .foot{text-align:center;color:var(--muted);font-size:14px;margin-top:28px;border-top:1px solid var(--border);padding-top:16px}
 </style>
+<style id="portalSkins">
+/* ===== مظاهر البوابة (الثيمات) — يختارها المستخدم من زر 🎨 وتُحفظ في جهازه (localStorage.portalSkin) ===== */
+html[data-skin]{ transition:background-color .3s; }
+
+/* ٢) الليل — كحلي داكن وذهبي */
+html:root[data-skin="night"]{
+  --bg:#0f1726; --card:#1a2438; --field:#222e46; --border:#36456a; --ink:#eef2f9; --muted:#9daac3;
+  --maroon:#e3b55b; --maroon-soft:#33301f; --g1:#d6a640; --g2:#b27a22;
+  --paper:#0f1726; --paper-raised:#1a2438; --field-bg:#222e46; --line:#36456a; --ink-soft:#9daac3;
+  --green:#f3e6c4; --gold:#d6a640; --gold-deep:#f0c46a; --gold-soft:#33301f; --danger:#ff9b8a; --danger-bg:#3a2226;
+  --sk-g1:#d6a640; --sk-g2:#b27a22; --sk-info:#202c43; --sk-white:#24314b; --sk-ok:#1f3a33;
+  color-scheme:dark;
+}
+/* ٣) البني — بني القهوة والكراميل، والشعاران على الخلفية مباشرة */
+html:root[data-skin="brown"]{
+  --bg:#e6d3bf; --card:#fbf5ee; --field:#f1e4d5; --border:#cdae8e; --ink:#2e1d10; --muted:#77604c;
+  --maroon:#6b4123; --maroon-soft:#ecdcc9; --g1:#93603a; --g2:#5b3a20;
+  --paper:#e6d3bf; --paper-raised:#fbf5ee; --field-bg:#f1e4d5; --line:#cdae8e; --ink-soft:#77604c;
+  --green:#3a2414; --gold:#6b4123; --gold-deep:#4e2f18; --gold-soft:#ecdcc9;
+  --sk-g1:#93603a; --sk-g2:#5b3a20; --sk-info:#f2e6d8; --sk-white:#ffffff; --sk-ok:#e6f0e2;
+}
+/* ٤) الواحة — أخضر النخيل وذهبي التمر */
+html:root[data-skin="oasis"]{
+  --bg:#edf2e3; --card:#fbfcf6; --field:#e5edd6; --border:#c3d4a6; --ink:#1e2a15; --muted:#5d6b48;
+  --maroon:#3d6b27; --maroon-soft:#e2ecd3; --g1:#4f8f31; --g2:#a5792a;
+  --paper:#edf2e3; --paper-raised:#fbfcf6; --field-bg:#e5edd6; --line:#c3d4a6; --ink-soft:#5d6b48;
+  --green:#24361a; --gold:#3d6b27; --gold-deep:#2b4f1b; --gold-soft:#e2ecd3;
+  --sk-g1:#4f8f31; --sk-g2:#a5792a; --sk-info:#e4ecd5; --sk-white:#ffffff; --sk-ok:#e2efd6;
+}
+/* ٥) الورد — وردي الجبل الأخضر وبنفسجي */
+html:root[data-skin="rose"]{
+  --bg:#f8ecf2; --card:#fffafc; --field:#f4e0ea; --border:#e6bfd2; --ink:#3b1d2b; --muted:#8a6274;
+  --maroon:#b0386c; --maroon-soft:#f7dbe8; --g1:#c93f7e; --g2:#7a3fa6;
+  --paper:#f8ecf2; --paper-raised:#fffafc; --field-bg:#f4e0ea; --line:#e6bfd2; --ink-soft:#8a6274;
+  --green:#4a1f35; --gold:#b0386c; --gold-deep:#8a2853; --gold-soft:#f7dbe8;
+  --sk-g1:#c93f7e; --sk-g2:#7a3fa6; --sk-info:#f6e2ec; --sk-white:#ffffff; --sk-ok:#f0e3f4;
+}
+
+html[data-skin="night"] .logos img, html[data-skin="night"] .crest{
+  background:#f8f2e6; border-radius:22px; padding:8px; box-shadow:0 6px 18px rgba(0,0,0,.35);
+}
+html[data-skin] .go{ background:linear-gradient(90deg,var(--sk-g1),var(--sk-g2)) !important; box-shadow:0 8px 20px rgba(0,0,0,.15); }
+html[data-skin="night"] .go{ color:#1a1406; }
+
+/* ===== زر الثيمات ولوحة الاختيار ===== */
+.sk-fab{ position:absolute; z-index:40; top:calc(14px + env(safe-area-inset-top)); left:14px; width:46px; height:46px; border-radius:50%;
+  border:0; cursor:pointer; display:flex; align-items:center; justify-content:center;
+  background:conic-gradient(#7a2630 0 20%,#d6a640 0 40%,#93603a 0 60%,#4f8f31 0 80%,#c93f7e 0);
+  box-shadow:0 8px 22px rgba(0,0,0,.25); }
+.sk-fab i{ width:34px; height:34px; font-size:18px; border-radius:50%; background:var(--card,var(--paper-raised)); display:flex; align-items:center; justify-content:center; font-style:normal; font-size:21px; }
+.sk-bg{ position:fixed; inset:0; z-index:41; background:rgba(0,0,0,.45); display:flex; align-items:flex-end; justify-content:center; }
+.sk-sheet{ width:100%; max-width:560px; background:var(--card,var(--paper-raised)); color:var(--ink); border-radius:28px 28px 0 0;
+  padding:12px 18px calc(22px + env(safe-area-inset-bottom)); font-family:inherit; box-shadow:0 -10px 30px rgba(0,0,0,.2); }
+.sk-sheet .grab{ width:44px; height:5px; border-radius:9px; background:var(--border,var(--line)); margin:0 auto 14px; }
+.sk-sheet h4{ margin:0 0 4px; text-align:center; font-family:"Amiri",serif; font-size:23px; }
+.sk-sheet p{ margin:0 0 16px; text-align:center; color:var(--muted,var(--ink-soft)); font-size:14px; }
+.sk-grid{ display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
+.sk-opt{ border:2px solid var(--border,var(--line)); background:none; border-radius:18px; padding:8px 4px 8px; cursor:pointer; color:inherit; font:inherit; }
+.sk-opt[aria-checked="true"]{ border-color:var(--maroon,var(--gold)); box-shadow:0 0 0 2px var(--maroon,var(--gold)) inset; }
+.sk-sw{ position:relative; height:66px; border-radius:12px; overflow:hidden; margin-bottom:6px; }
+.sk-sw b{ position:absolute; left:8px; right:8px; bottom:8px; height:14px; border-radius:7px; }
+.sk-sw u{ position:absolute; top:8px; right:8px; width:18px; height:18px; border-radius:50%; }
+.sk-sw s{ position:absolute; top:12px; left:8px; width:30px; height:6px; border-radius:3px; opacity:.7; }
+.sk-opt span{ display:block; font-size:13.5px; font-weight:700; }
+.sk-opt[aria-checked="true"] span::after{ content:" ✓"; }
+</style>
+<script>try{var _sk=localStorage.getItem("portalSkin");if(_sk)document.documentElement.setAttribute("data-skin",_sk);}catch(e){}</script>
 </head>
 <body>
 <div class="page">
@@ -89,5 +156,43 @@ li{margin:6px 0}
   <a href="./" style="display:block;text-align:center;margin:26px auto 0;color:var(--muted);font-size:17px;text-decoration:none">› رجوع إلى بوابة المعلم</a>
   <div class="foot">مدرسة الشيخ حمدان بن خميس اليوسفي (٧-١٠) صباحي</div>
 </div>
+<script>
+/* زر مظهر البوابة 🎨: يحفظ اختيار المستخدم في جهازه ويطبّقه فورًا */
+(function(){
+  var SKINS=[
+    {id:'',      name:'الكلاسيكي', bg:'#eee4cf', card:'#f8f2e6', a:'#7a2630', g:['#178a6e','#1a5fae']},
+    {id:'night', name:'الليل',     bg:'#0f1726', card:'#1a2438', a:'#e3b55b', g:['#d6a640','#b27a22']},
+    {id:'brown', name:'البني', bg:'#e6d3bf', card:'#fbf5ee', a:'#6b4123', g:['#93603a','#5b3a20']},
+    {id:'oasis', name:'الواحة',    bg:'#edf2e3', card:'#fbfcf6', a:'#3d6b27', g:['#4f8f31','#a5792a']},
+    {id:'rose',  name:'الورد',     bg:'#f8ecf2', card:'#fffafc', a:'#b0386c', g:['#c93f7e','#7a3fa6']}
+  ];
+  var KEY='portalSkin';
+  function get(){ try{ return localStorage.getItem(KEY)||''; }catch(e){ return ''; } }
+  function apply(id){
+    if(id) document.documentElement.setAttribute('data-skin',id); else document.documentElement.removeAttribute('data-skin');
+    var m=document.querySelector('meta[name="theme-color"]'), s=SKINS.filter(function(x){return x.id===id;})[0]||SKINS[0];
+    if(m) m.setAttribute('content',s.bg);
+  }
+  function set(id){ try{ id?localStorage.setItem(KEY,id):localStorage.removeItem(KEY); }catch(e){} apply(id); }
+  apply(get());
+  /* عند الطباعة يعود المظهر الكلاسيكي حتى تخرج الورقة واضحة */
+  window.addEventListener('beforeprint',function(){ document.documentElement.removeAttribute('data-skin'); });
+  window.addEventListener('afterprint',function(){ apply(get()); });
+  window.openSkins=function(){
+    var cur=get(), bg=document.createElement('div'); bg.className='sk-bg';
+    bg.innerHTML='<div class="sk-sheet" role="dialog" aria-label="مظهر البوابة"><div class="grab"></div><h4>مظهر البوابة</h4><p>اختر المظهر الذي يعجبك، ويمكنك تغييره متى شئت.</p><div class="sk-grid">'+
+      SKINS.map(function(s){ return '<button class="sk-opt" role="radio" aria-checked="'+(s.id===cur)+'" data-id="'+s.id+'"><div class="sk-sw" style="background:'+s.bg+'">'+
+        '<s style="background:'+s.a+'"></s><u style="background:'+s.a+'"></u><b style="background:linear-gradient(90deg,'+s.g[0]+','+s.g[1]+')"></b></div><span>'+s.name+'</span></button>'; }).join('')+
+      '</div></div>';
+    bg.onclick=function(e){ if(e.target===bg) bg.remove(); };
+    bg.querySelectorAll('.sk-opt').forEach(function(b){ b.onclick=function(){ set(b.dataset.id);
+      bg.querySelectorAll('.sk-opt').forEach(function(x){ x.setAttribute('aria-checked',x===b); }); }; });
+    document.body.appendChild(bg);
+  };
+  function fab(){ var b=document.createElement('button'); b.className='sk-fab'; b.title='مظهر البوابة'; b.setAttribute('aria-label','مظهر البوابة');
+    b.innerHTML='<i>🎨</i>'; b.onclick=window.openSkins; document.body.appendChild(b); }
+  if(document.body) fab(); else document.addEventListener('DOMContentLoaded',fab);
+})();
+</script>
 </body>
 </html>
