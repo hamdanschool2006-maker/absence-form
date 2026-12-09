@@ -177,6 +177,12 @@ input[type=date].ctl::-webkit-date-and-time-value{text-align:right}
 .tr .sum2{display:block;font-weight:400;font-size:12px;color:var(--muted);margin-top:2px}
 .tr em{font-style:normal;font-size:13px;color:var(--muted);white-space:nowrap;text-align:left}
 .tr.s1{border-right:5px solid #178a6e}.tr.s2{border-right:5px solid #d99a2b}.tr.s3{border-right:5px solid var(--maroon)}
+.svc{display:flex;align-items:center;gap:12px;padding:16px 18px;background:var(--card);border-radius:22px;margin-bottom:12px;box-shadow:0 6px 18px rgba(90,70,40,.06);text-decoration:none;color:var(--ink,inherit)}
+.svc .n{width:34px;height:34px;border-radius:11px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--g1),var(--g2))}
+.svc b{font-family:"Amiri",serif;font-size:21px;flex:1}
+.svc small{display:block;font-family:inherit;font-size:14px;font-weight:400;color:var(--muted)}
+.svc::after{content:"↗";font-size:20px;color:var(--muted)}
+.svc:focus-visible{outline:2px solid var(--g1);outline-offset:2px}
 .sys{background:var(--card);border-radius:22px;margin-bottom:12px;box-shadow:0 6px 18px rgba(90,70,40,.06);overflow:hidden}
 .sys summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:16px 18px}
 .sys summary::-webkit-details-marker{display:none}
@@ -341,7 +347,7 @@ html:root[data-skin="rose"]{
 }
 
 /* ألوان كانت ثابتة في الكود: تتبع الثيم */
-html[data-skin] .btn, html[data-skin] .tile .ic, html[data-skin] .sys summary .n, html[data-skin] .act.go,
+html[data-skin] .btn, html[data-skin] .tile .ic, html[data-skin] .sys summary .n, html[data-skin] .svc .n, html[data-skin] .act.go,
 html[data-skin] .phgo, html[data-skin] .submit-btn, html[data-skin] .sys-act.go, html[data-skin] .sys .n,
 html[data-skin] .nbar span, html[data-skin] .sv-progress .bar i{
   background:linear-gradient(90deg,var(--sk-g1),var(--sk-g2)) !important;
@@ -428,6 +434,10 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><circle cx="17.5" cy="17.5" r="3.2"/><path d="M19.8 19.8L22 22"/></svg></span>
         <b>الأنظمة</b><small>البوابة التعليمية، نور، البريد، مورد، إجادة، منظرة</small>
       </button>
+      <button class="tile" id="goEdu">
+        <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5C4.5 4 8 4 12 6c4-2 7.5-2 10-.5V19c-2.5-1.5-6-1.5-10 .5-4-2-7.5-2-10-.5z"/><path d="M12 6v13.5"/></svg></span>
+        <b>خدمات تعليمية</b><small>المكتبة الرقمية</small>
+      </button>
       <button class="tile" id="goAbs">
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 12l2 2 4-4"/></svg></span>
         <b>رصد الغياب</b><small>رصد غياب الطلاب وسجل الغياب</small>
@@ -503,6 +513,13 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
     </div>
     <div id="listWrap"></div>
     <button class="back" id="recBack">› رجوع للخلف</button>
+  </section>
+
+  <!-- خدمات تعليمية -->
+  <section id="eduView" class="hidden">
+    <h2 class="title">خدمات تعليمية</h2>
+    <a class="svc" href="https://lib.moe.gov.om/home/item_category/1" target="_blank" rel="noopener"><span class="n">١</span><b>المكتبة الرقمية<small>المناهج الدراسية لجميع الصفوف</small></b></a>
+    <button class="back" data-home>› رجوع للخلف</button>
   </section>
 
   <!-- الأنظمة -->
@@ -780,7 +797,7 @@ async function doLogin(){
 }
 $('loginBtn').onclick=doLogin;
 $('pass').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
-const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','ttView','myTTView','genTTView','rosterView','phoneView','reportView','notifyView'];
+const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','eduView','ttView','myTTView','genTTView','rosterView','phoneView','reportView','notifyView'];
 function show(v){ VIEWS.forEach(x=>$(x).classList.toggle('hidden',x!==v)); window.scrollTo(0,0); navSync(v); }
 /* زر الرجوع في الهاتف (أو إيماءة الرجوع): يعود داخل البوابة خطوة للخلف بدل الخروج منها */
 let NAV_GUARD=false, NAV_IGNORE=false, NAV_POP=false;
@@ -1025,6 +1042,7 @@ const SYS_LINKS={
   monzara:'https://eportal.moe.gov.om/egov/Login?returnurl=%2fegov'
 };
 let SYS=null;
+$('goEdu').onclick=()=>show('eduView');
 $('goSys').onclick=async()=>{
   show('sysView');
   if(SYS){
