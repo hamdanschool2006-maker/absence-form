@@ -305,7 +305,10 @@ input[type=date].ctl::-webkit-date-and-time-value{text-align:right}
 .rp-lock{background:var(--maroon-soft);color:var(--maroon);border-radius:18px;padding:12px 14px;text-align:center;font-weight:600;font-size:15px;line-height:1.8}
 .rp-item .rpc{margin-top:0}
 .rp-all{width:100%;border:0;border-radius:18px;padding:14px;font-weight:700;font-size:16px;color:#fff;background:linear-gradient(135deg,var(--g1),var(--g2))}
-.rp-prog{text-align:center;color:var(--muted);font-size:14px;margin:6px 0 4px}
+.rp-prog:not(:empty){margin-top:10px}
+.rp-all:disabled{opacity:.75}
+.rp-ok{background:#e8f4ef;color:#0e5c4b;border-radius:18px;padding:12px 14px;text-align:center;font-weight:600;font-size:15px;line-height:1.8}
+.rp-ok b{display:inline-block;word-break:break-all}
 
 .phc .none{color:var(--muted);font-size:17px;margin:16px 0 4px}
 .rs{background:var(--card);border-radius:14px;padding:9px 14px;margin-bottom:6px;display:flex;gap:10px;align-items:baseline}
@@ -606,13 +609,6 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
     <button class="back" data-home>› رجوع للخلف</button>
   </section>
 
-  <!-- تقارير جميع طلاب الشعبة -->
-  <section id="rpAllView" class="hidden">
-    <h2 class="title">تقارير الطلاب</h2>
-    <div class="who" id="rpAllSub"></div>
-    <div id="rpAllWrap"></div>
-    <button class="back" id="rpAllBack">› رجوع للخلف</button>
-  </section>
 
   <!-- الجدول المدرسي -->
   <section id="ttView" class="hidden">
@@ -826,7 +822,7 @@ async function doLogin(){
 }
 $('loginBtn').onclick=doLogin;
 $('pass').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
-const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','eduView','ttView','myTTView','genTTView','rosterView','phoneView','reportView','rpAllView','notifyView'];
+const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','eduView','ttView','myTTView','genTTView','rosterView','phoneView','reportView','notifyView'];
 function show(v){ VIEWS.forEach(x=>$(x).classList.toggle('hidden',x!==v)); window.scrollTo(0,0); navSync(v); }
 /* زر الرجوع في الهاتف (أو إيماءة الرجوع): يعود داخل البوابة خطوة للخلف بدل الخروج منها */
 let NAV_GUARD=false, NAV_IGNORE=false, NAV_POP=false;
@@ -1846,49 +1842,49 @@ function rpToggle(id,btn){
   if(!r.released){ box.innerHTML='<div class="rp-lock">🔒 يظهر '+r.name+(r.note?' ('+r.note+')':'')+' هنا عند اعتماده وصدوره.</div>'; return; }
   st.textContent='إخفاء';
   if($('rpStudent').value==='__all'){
-    box.innerHTML='<button type="button" class="rp-all">📂 فتح تقارير جميع الطلاب ('+ar(rpRows().length)+')</button>';
-    box.querySelector('.rp-all').onclick=()=>rpAllOpen(r);
+    box.innerHTML='<button type="button" class="rp-all">⬇️ حفظ تقارير جميع الطلاب في جهازك ('+rpN(rpRows().length,'طالب','طلاب')+')</button><div class="rp-prog"></div>';
+    box.querySelector('.rp-all').onclick=ev=>rpAllSave(r,ev.currentTarget,box.querySelector('.rp-prog'));
     return;
   }
   rpLoad(box);
 }
 const rpN=(n,one,many)=>ar(n)+' '+(n>=3&&n<=10?many:one);
 function rpRows(){ const g=$('rpGrade').value, s=$('rpSection').value; return (ROSTER||[]).filter(r=>r[0]===g&&String(r[1])===String(s)); }
-/* «الكل»: التقارير لا تُعرض في صفحة التقارير لكثرتها، بل في صفحة مستقلة تُحمَّل فيها تباعًا */
-let RP_ALL_RUN=0;
-function rpCardHtml(d,r){
-  const src='data:'+(d.mime||'image/jpeg')+';base64,'+d.data, nm=d.name||r[3]||'';
-  const ext=/pdf/i.test(d.mime||'')?'pdf':(/png/i.test(d.mime||'')?'png':'jpg');
-  return '<div class="nm">'+ar(r[2])+'. '+esc(nm)+'</div>'+(ext==='pdf'?'':'<img alt="تقرير '+esc(nm)+'" loading="lazy" src="'+src+'">')+
-    '<div class="acts"><a href="'+src+'" download="'+esc('تقرير_'+String(nm).replace(/\s+/g,'_')+'.'+ext)+'">حفظ التقرير</a><a class="alt" href="#">فتح بحجم كامل</a></div>';
+/* «الكل»: لا تُعرض التقارير في البوابة لكثرتها، بل تُجمع في ملف PDF واحد (صفحة لكل طالب) يُحفظ في جهاز المعلم */
+let RP_ALL_BUSY=false;
+function rpImg(d){ return new Promise((ok,no)=>{ const im=new Image(); im.onload=()=>ok(im); im.onerror=no; im.src='data:'+(d.mime||'image/jpeg')+';base64,'+d.data; }); }
+async function rpAllSave(rep,btn,prog){
+  if(RP_ALL_BUSY) return;
+  const g=$('rpGrade').value, s=$('rpSection').value, rows=rpRows(); if(!rows.length) return;
+  RP_ALL_BUSY=true; btn.disabled=true; prog.textContent='';
+  const got=new Array(rows.length), fail=[]; let done=0, next=0;
+  const label=()=>{ btn.textContent='جارٍ تجهيز التقارير: '+ar(done)+' من '+ar(rows.length)+'…'; };
+  label();
+  const worker=async()=>{ while(next<rows.length){ const i=next++, id=String(rows[i][4]);
+    try{ let d=RPC[id]; if(!d){ d=await call('getStudentReport',S.token,g,s,id); RPC[id]=d; }
+      if(/pdf/i.test(d.mime||'')) throw 0; got[i]=d; }
+    catch(e){ fail.push(rows[i]); }
+    done++; label(); } };
+  try{
+    await Promise.all([worker(),worker(),worker()]);
+    const imgs=[]; let W=1240, H=1754;
+    for(let i=0;i<rows.length;i++){ if(!got[i]) continue; try{ imgs.push(await rpImg(got[i])); }catch(e){ fail.push(rows[i]); } }
+    if(!imgs.length){ prog.innerHTML='<div class="rp-lock">لا توجد تقارير لطلاب هذه الشعبة.</div>'; return; }
+    if(imgs[0].naturalWidth>imgs[0].naturalHeight){ W=1754; H=1240; }
+    const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d'), pages=[];
+    for(let i=0;i<imgs.length;i++){
+      btn.textContent='جارٍ إنشاء الملف: '+ar(i+1)+' من '+ar(imgs.length)+'…'; await new Promise(r=>setTimeout(r,0));
+      const im=imgs[i], k=Math.min(W/im.naturalWidth,H/im.naturalHeight), w=im.naturalWidth*k, h=im.naturalHeight*k;
+      x.fillStyle='#fff'; x.fillRect(0,0,W,H); x.drawImage(im,(W-w)/2,(H-h)/2,w,h);
+      pages.push(c.toDataURL('image/jpeg',0.85));
+    }
+    const name='Reports-'+(GNUM2[g]||g)+'-'+s+'-'+rep.id+'.pdf';
+    await deliverFile(jpegToPdf(pages,W,H,W===1240?595:842,W===1240?842:595),name);
+    prog.innerHTML='<div class="rp-ok">✅ حُفظ الملف في جهازك<br><b dir="ltr">'+esc(name)+'</b><br>فيه '+rpN(imgs.length,'تقرير','تقارير')+'، صفحة لكل طالب. افتحه من «التنزيلات» أو «الملفات» للاطلاع عليه.</div>'+
+      (fail.length?'<div class="rp-lock" style="margin-top:8px">لم يُضمَّن تقرير: '+fail.map(r=>esc(r[3])).join('، ')+'</div>':'');
+  }catch(e){ prog.innerHTML='<div class="rp-lock">تعذّر إنشاء الملف. حاول مرة أخرى.</div>'; }
+  finally{ RP_ALL_BUSY=false; btn.disabled=false; btn.textContent='⬇️ حفظ تقارير جميع الطلاب في جهازك ('+rpN(rows.length,'طالب','طلاب')+')'; }
 }
-function rpOpenFull(d){
-  const src='data:'+(d.mime||'image/jpeg')+';base64,'+d.data;
-  try{ const bin=atob(d.data), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
-    window.open(URL.createObjectURL(new Blob([u8],{type:d.mime||'image/jpeg'})),'_blank'); }catch(e){ window.open(src,'_blank'); }
-}
-async function rpAllOpen(rep){
-  const g=$('rpGrade').value, s=$('rpSection').value, rows=rpRows(), run=++RP_ALL_RUN;
-  $('rpAllSub').textContent=rep.name+(rep.note?' ('+rep.note+')':'')+' — '+g+' / '+ar(s)+' — '+rpN(rows.length,'طالب','طلاب');
-  const w=$('rpAllWrap');
-  w.innerHTML='<div class="rp-prog" id="rpProg"></div>'+rows.map((r,i)=>'<div class="rpc" id="rpA_'+i+'"><div class="nm">'+ar(r[2])+'. '+esc(r[3])+'</div><div class="empty">في الانتظار…</div></div>').join('');
-  show('rpAllView');
-  let done=0, next=0;
-  const prog=()=>{ const el=$('rpProg'); if(el) el.textContent=done<rows.length?'جارٍ تحميل التقارير: '+ar(done)+' من '+ar(rows.length):'تم تحميل '+rpN(rows.length,'تقرير','تقارير')+'.'; };
-  prog();
-  const one=async i=>{
-    const r=rows[i], id=String(r[4]), c=$('rpA_'+i); if(!c) return;
-    c.querySelector('.empty').textContent='جارٍ التحميل…';
-    let d=RPC[id];
-    if(!d){ try{ d=await call('getStudentReport',S.token,g,s,id); RPC[id]=d; }
-      catch(e){ if(run!==RP_ALL_RUN) return; c.innerHTML='<div class="nm">'+ar(r[2])+'. '+esc(r[3])+'</div><div class="rp-lock">'+esc(msg(e))+'</div>'; return; } }
-    if(run!==RP_ALL_RUN) return;
-    c.innerHTML=rpCardHtml(d,r); c.querySelector('a.alt').onclick=ev=>{ ev.preventDefault(); rpOpenFull(d); };
-  };
-  const worker=async()=>{ while(run===RP_ALL_RUN&&next<rows.length){ const i=next++; await one(i); if(run!==RP_ALL_RUN) return; done++; prog(); } };
-  await Promise.all([worker(),worker(),worker()]);
-}
-$('rpAllBack').onclick=()=>{ RP_ALL_RUN++; show('reportView'); };
 async function rpLoad(box){
   const g=$('rpGrade').value, s=$('rpSection').value, id=$('rpStudent').value;
   const r=(ROSTER||[]).find(x=>String(x[4])===id)||[];
