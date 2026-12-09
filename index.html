@@ -287,6 +287,23 @@ input[type=date].ctl::-webkit-date-and-time-value{text-align:right}
 .rpc .acts a{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:16px;padding:12px 6px;font-size:15px;font-weight:700;text-decoration:none;color:#fff;background:linear-gradient(135deg,var(--g1),var(--g2));font-family:inherit}
 .rpc .acts a.alt{background:var(--field);color:var(--ink,#2b2b2b)}
 .rpc .tip{font-size:13px;color:var(--muted);margin-top:10px}
+.rpc.hd{padding:14px}.rpc.hd .cl{margin-bottom:0}
+.rp-terms{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.rp-term{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:96px;padding:12px 6px;border:2px solid var(--border);border-radius:20px;background:var(--card);color:var(--ink);font-weight:700;font-size:14px;line-height:1.4;text-align:center}
+.rp-term .ic{font-size:28px;line-height:1}
+.rp-term[aria-pressed="true"]{border-color:var(--maroon);background:var(--maroon-soft);color:var(--maroon)}
+#rpList{margin-top:12px}
+.rp-item{margin-bottom:10px}
+.rp-ib{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-radius:18px;border:2px solid var(--maroon);background:var(--card);color:var(--maroon);font-weight:700;font-size:16px;text-align:right}
+.rp-ib.open{background:var(--maroon-soft)}
+.rp-ib .rp-st{font-size:12.5px;font-weight:700;border-radius:20px;padding:2px 10px;background:var(--maroon-soft);color:var(--maroon);white-space:nowrap}
+.rp-ib .rp-st.ok{background:#e8f4ef;color:#0e5c4b}
+.rp-item>div:not(:empty){margin-top:10px}
+.rp-parts{border-inline-start:3px solid var(--maroon-soft);padding-inline-start:10px;margin-inline-start:6px}
+.rp-part .rp-ib{font-size:14.5px;padding:12px 14px}
+.rp-note{font-size:12px;font-weight:600;opacity:.75;white-space:nowrap}
+.rp-lock{background:var(--maroon-soft);color:var(--maroon);border-radius:18px;padding:12px 14px;text-align:center;font-weight:600;font-size:15px;line-height:1.8}
+.rp-item .rpc{margin-top:0}
 .phc .none{color:var(--muted);font-size:17px;margin:16px 0 4px}
 .rs{background:var(--card);border-radius:14px;padding:9px 14px;margin-bottom:6px;display:flex;gap:10px;align-items:baseline}
 .rs small{color:var(--muted);min-width:24px}
@@ -571,7 +588,7 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
   <!-- تقارير العبارات الوصفية -->
   <section id="reportView" class="hidden">
     <h2 class="title">تقارير النتائج</h2>
-    <div class="who">المتاح حاليًا: تقرير العبارات الوصفية — منتصف الفصل الدراسي الأول.</div>
+    <div class="who">اختر الطالب، ثم الفترة والتقرير.</div>
     <div class="card">
       <div class="field"><label for="rpQ">البحث عن طالب</label>
         <div class="phs"><input class="ctl" id="rpQ" type="search" placeholder="اكتب اسم الطالب، مثل: محمد سعيد" autocomplete="off" enterkeyhint="search"><button class="phgo" id="rpGo" type="button">بحث</button></div>
@@ -1775,32 +1792,77 @@ function rpStudents(keep){
   st.innerHTML='<option value="">'+(g&&s&&!ROSTER?'جارٍ تحميل الأسماء…':'اختر الطالب')+'</option>'+rows.map(r=>'<option value="'+esc(r[4])+'">'+ar(r[2])+'. '+esc(r[3])+'</option>').join('');
   st.disabled=!rows.length;
   if(keep&&rows.some(r=>String(r[4])===ks)){ st.value=ks; rpShow(); }
-  else $('reportWrap').innerHTML=g&&s?'':'<div class="empty">اختر الصف والشعبة واسم الطالب لعرض تقرير العبارات الوصفية.</div>';
+  else $('reportWrap').innerHTML=g&&s?'':'<div class="empty">اختر الصف والشعبة واسم الطالب لعرض تقاريره.</div>';
 }
 $('rpGrade').onchange=()=>rpSections(false);
 $('rpSection').onchange=()=>rpStudents(false);
 $('rpStudent').onchange=()=>rpShow();
-async function rpShow(){
-  const w=$('reportWrap'), g=$('rpGrade').value, s=$('rpSection').value, id=$('rpStudent').value;
-  if(!id){ w.innerHTML=''; return; }
+/* تقسيمات التقارير مطابقة لبوابة أولياء الأمور (REPORT_TERMS هناك). released:true = صدر ويُعرض.
+   الخادم (getStudentReport) يرسل حاليًا تقرير العبارات الوصفية الوحيد المتاح، وهو «تقرير المنتصف» للفصل الأول. */
+const RP_PARTS=(t,mid)=>[
+  {id:t+'-desc-1',name:'التقرير الأول',note:'للصفوف ١ – ٤',released:false},
+  {id:t+'-desc-2',name:'التقرير الثاني',note:'للصفوف ١ – ٤',released:false},
+  {id:t+'-desc-mid',name:'تقرير المنتصف',note:'للصفوف ٥ – ١٢',released:mid}];
+const RP_TERMS=[
+  {id:'t1',icon:'📘',name:'الفصل الدراسي الأول',reports:[
+    {id:'t1-desc',name:'تقرير العبارات الوصفية',parts:RP_PARTS('t1',true)},
+    {id:'t1-result',name:'تقرير نتيجة الفصل',released:false}]},
+  {id:'t2',icon:'📗',name:'الفصل الدراسي الثاني',reports:[
+    {id:'t2-desc',name:'تقرير العبارات الوصفية',parts:RP_PARTS('t2',false)},
+    {id:'t2-result',name:'تقرير نتيجة الفصل',released:false}]},
+  {id:'year',icon:'🎓',name:'نهاية العام الدراسي',reports:[
+    {id:'year-result',name:'تقرير نتيجة العام الدراسي',released:false}]}];
+let RP_TERM='', RP_OPEN={};
+function rpDef(id){ for(const t of RP_TERMS) for(const r of t.reports){ if(r.id===id) return r; if(r.parts) for(const p of r.parts) if(p.id===id) return p; } return null; }
+function rpItemHtml(r){
+  const st=r.parts?'<span class="rp-st ok">عرض</span>':(r.released?'<span class="rp-st ok">عرض التقرير</span>':'<span class="rp-st">🔒 لم يصدر بعد</span>');
+  return '<div class="rp-item'+(r.note?' rp-part':'')+'"><button type="button" class="rp-ib" data-rp="'+r.id+'"><span>📄 '+r.name+(r.note?' <small class="rp-note">('+r.note+')</small>':'')+'</span>'+st+'</button><div id="rpBox_'+r.id+'"></div></div>';
+}
+function rpRenderTerms(){
+  const tw=$('rpTerms'); if(!tw) return;
+  tw.innerHTML=RP_TERMS.map(t=>'<button type="button" class="rp-term" aria-pressed="'+(t.id===RP_TERM)+'" data-t="'+t.id+'"><span class="ic">'+t.icon+'</span><span>'+t.name+'</span></button>').join('');
+  tw.querySelectorAll('.rp-term').forEach(b=>b.onclick=()=>{ RP_TERM=RP_TERM===b.dataset.t?'':b.dataset.t; RP_OPEN={}; rpRenderTerms(); });
+  const t=RP_TERMS.find(x=>x.id===RP_TERM);
+  $('rpList').innerHTML=t?t.reports.map(rpItemHtml).join(''):'';
+  rpBind($('rpList'));
+}
+function rpBind(root){ root.querySelectorAll('.rp-ib').forEach(b=>{ if(!b.onclick) b.onclick=()=>rpToggle(b.dataset.rp,b); }); }
+function rpToggle(id,btn){
+  const r=rpDef(id), box=$('rpBox_'+id), st=btn.querySelector('.rp-st');
+  if(box.innerHTML){ box.innerHTML=''; btn.classList.remove('open'); if(r.parts) st.textContent='عرض'; else if(r.released) st.textContent='عرض التقرير'; return; }
+  btn.classList.add('open');
+  if(r.parts){ st.textContent='إخفاء'; box.innerHTML='<div class="rp-parts">'+r.parts.map(rpItemHtml).join('')+'</div>'; rpBind(box); return; }
+  if(!r.released){ box.innerHTML='<div class="rp-lock">🔒 يظهر '+r.name+(r.note?' ('+r.note+')':'')+' هنا عند اعتماده وصدوره.</div>'; return; }
+  st.textContent='إخفاء'; rpLoad(box);
+}
+async function rpLoad(box){
+  const g=$('rpGrade').value, s=$('rpSection').value, id=$('rpStudent').value;
   const r=(ROSTER||[]).find(x=>String(x[4])===id)||[];
   let d=RPC[id];
   if(!d){
-    w.innerHTML='<div class="empty">جارٍ إحضار التقرير…</div>';
+    box.innerHTML='<div class="empty">جارٍ إحضار التقرير…</div>';
     try{ d=await call('getStudentReport',S.token,g,s,id); RPC[id]=d; }
-    catch(e){ if($('rpStudent').value===id){ w.innerHTML='<div class="empty">'+esc(msg(e))+'</div>'; } return; }
-    if($('rpStudent').value!==id) return;              // غيّر المعلم اختياره أثناء التحميل
+    catch(e){ if($('rpStudent').value===id&&box.isConnected) box.innerHTML='<div class="rp-lock">'+esc(msg(e))+'</div>'; return; }
+    if($('rpStudent').value!==id||!box.isConnected) return;   // غيّر المعلم اختياره أثناء التحميل
   }
   const src='data:'+(d.mime||'image/jpeg')+';base64,'+d.data, nm=d.name||r[3]||'';
   const ext=/pdf/i.test(d.mime||'')?'pdf':(/png/i.test(d.mime||'')?'png':'jpg');
   const file='تقرير_'+String(nm).replace(/\s+/g,'_')+'.'+ext;
-  w.innerHTML='<div class="rpc"><div class="nm">'+esc(nm)+'</div><div class="cl">'+esc(g)+' / '+ar(s)+(d.title?' — '+esc(d.title):'')+'</div>'+
+  box.innerHTML='<div class="rpc">'+(d.title?'<div class="cl">'+esc(d.title)+'</div>':'')+
     (ext==='pdf'?'':'<img alt="تقرير العبارات الوصفية" src="'+src+'">')+
-    '<div class="acts"><a href="'+src+'" download="'+esc(file)+'">حفظ التقرير</a><a class="alt" id="rpOpen" href="#">فتح بحجم كامل</a></div>'+
+    '<div class="acts"><a href="'+src+'" download="'+esc(file)+'">حفظ التقرير</a><a class="alt" href="#">فتح بحجم كامل</a></div>'+
     '<div class="tip">يمكنك أيضًا الضغط مطوّلًا على صورة التقرير واختيار «حفظ الصورة».</div></div>';
-  $('rpOpen').onclick=ev=>{ ev.preventDefault();
+  box.querySelector('a.alt').onclick=ev=>{ ev.preventDefault();
     try{ const bin=atob(d.data), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
       window.open(URL.createObjectURL(new Blob([u8],{type:d.mime||'image/jpeg'})),'_blank'); }catch(e){ window.open(src,'_blank'); } };
+}
+function rpShow(){
+  const w=$('reportWrap'), g=$('rpGrade').value, s=$('rpSection').value, id=$('rpStudent').value;
+  if(!id){ w.innerHTML=''; return; }
+  const r=(ROSTER||[]).find(x=>String(x[4])===id)||[];
+  w.innerHTML='<div class="rpc hd"><div class="nm">'+esc(r[3]||'')+'</div><div class="cl">'+esc(g)+' / '+ar(s)+'</div></div>'+
+    '<div class="rp-terms" id="rpTerms"></div><div id="rpList"></div>';
+  rpRenderTerms();
   try{ w.firstChild.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){}
 }
 $('rsSave').onclick=async()=>{
