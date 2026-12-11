@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>زر رصد الدرجات في البوابة التعليمية</title>
+<link rel="icon" href="icon.png">
+<style>
+:root{--maroon:#7a1c22;--bg:#efe6d6;--card:#f8f2e8;--muted:#7b6f5f;--border:#e2d4bd}
+body{margin:0;background:var(--bg);font:17px/1.8 Tahoma,Arial,sans-serif;color:#2b2b2b}
+main{max-width:720px;margin:0 auto;padding:28px 16px 60px}
+h1{font-size:26px;margin:0 0 6px;color:var(--maroon)}
+.sub{color:var(--muted);margin:0 0 22px}
+.card{background:var(--card);border-radius:22px;padding:22px;margin-bottom:18px;box-shadow:0 8px 24px rgba(90,70,40,.08)}
+.drag,.go{display:inline-block;background:var(--maroon);color:#fff;text-decoration:none;font-weight:bold;font-size:18px;padding:12px 24px;border-radius:14px;box-shadow:0 6px 16px rgba(122,28,34,.3)}
+.drag{cursor:grab}
+.center{text-align:center;margin:16px 0 8px}
+ol,ul{padding-right:22px;margin:6px 0}li{margin:6px 0}
+.k{display:inline-block;border:1px solid #bbb;border-bottom-width:3px;border-radius:6px;padding:0 7px;font-size:14px;background:#fff;direction:ltr}
+.note{color:var(--muted);font-size:15px}
+.warn{border-right:4px solid var(--maroon);padding-right:12px}
+.tag{display:inline-block;background:#1a5fae;color:#fff;border-radius:8px;padding:0 8px;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>زر «رصد الدرجات» في البوابة التعليمية</h1>
+  <p class="sub">نقل الدرجات التي رصدها المعلمون في بوابة المعلم إلى صفحة <b>إدخال الدرجات</b> في البوابة التعليمية دفعة واحدة — للحاسوب (Chrome أو Edge)، ولمن لديه صلاحية «نقل الدرجات».</p>
+
+  <div class="card">
+    <b>الطريقة الأولى <span class="tag">الأسهل</span>: يظهر الزر تلقائيًا في الصفحة</b>
+    <ol>
+      <li>ثبّت إضافة <b>Tampermonkey</b> في المتصفح من متجر إضافات Chrome أو Edge (مرة واحدة).</li>
+      <li>اضغط الزر التالي، ثم اختر <b>Install</b> (تثبيت) في نافذة Tampermonkey:</li>
+    </ol>
+    <div class="center"><a class="go" href="moe-marks.user.js">تثبيت سكربت رصد الدرجات</a></div>
+    <p class="note">إذا ظهر لك نص السكربت بدل نافذة التثبيت، فتأكد من أن Tampermonkey مثبتة ومفعّلة، ثم أعد فتح هذه الصفحة. في Chrome قد يلزم تفعيل «وضع المطوّر» في صفحة الإضافات (chrome://extensions) حتى تعمل الإضافة.</p>
+    <p>بعد ذلك يظهر زر <b>«📝 رصد الدرجات من بوابة المعلم»</b> أسفل الصفحة بمجرد فتح صفحة إدخال الدرجات.</p>
+  </div>
+
+  <div class="card">
+    <b>الطريقة الثانية: زر في شريط الإشارات المرجعية (دون إضافات)</b>
+    <ol>
+      <li>أظهر شريط الإشارات المرجعية: <span class="k">Ctrl</span> + <span class="k">Shift</span> + <span class="k">B</span>.</li>
+      <li>اسحب الزر الأحمر بالفأرة وأفلته على الشريط:</li>
+    </ol>
+    <div class="center"><a class="drag" id="bm" href="#" onclick="alert('لا تضغط الزر هنا، بل اسحبه إلى شريط الإشارات المرجعية.');return false;">رصد الدرجات ← البوابة التعليمية</a></div>
+    <p class="note">في هذه الطريقة تضغط الزر من الشريط بعد فتح صفحة إدخال الدرجات.</p>
+  </div>
+
+  <div class="card">
+    <b>الاستخدام</b>
+    <ol>
+      <li>ادخل البوابة التعليمية بحسابك، وافتح صفحة <b>إدخال الدرجات</b> (الامتحانات ← إدخال الدرجات).</li>
+      <li>اضغط زر «رصد الدرجات من بوابة المعلم»، وسجّل الدخول بحسابك في <b>بوابة المعلم</b> أول مرة.</li>
+      <li>اختر الفصل الدراسي والاختبار (التقويم المستمر أو امتحان نهاية الفصل) والصف، ثم «عرض الشعب والمواد».</li>
+      <li>تظهر كل شعبة ومادة مع حالتها: <b>محفوظة</b> (رصدها المعلم)، أو <b>لم تُحفظ بعد</b>، أو <b>نُقلت</b>. حدّد ما تريد، ثم اضغط «إدخال الدرجات المحددة وحفظها».</li>
+      <li>يفتح الزر كشف كل شعبة ومادة، ويُدخل الدرجات بمطابقة <b>الرقم المدرسي</b>، ثم يضغط «حفظ»، ثم يعيد فتح الكشف ليتأكد أن الدرجات محفوظة، ثم يعلّمها «منقولة» في بوابة المعلم.</li>
+    </ol>
+    <p><b>أو تعبئة الصفحة الظاهرة فقط:</b> اختر في صفحة الوزارة الصف والفصل والاختبار والمادة والشعبة واضغط «عرض»، ثم «تعبئة الصفحة الظاهرة». تُملأ الدرجات لتراجعها بنفسك، ثم تضغط «حفظ» في صفحة الوزارة، ويتحقق الزر بعدها ويعلّمها «منقولة».</p>
+  </div>
+
+  <div class="card warn">
+    <b>مهم</b>
+    <ul>
+      <li>الطالب الغائب («غ» في بوابة المعلم) تُترك خانته فارغة.</li>
+      <li>إذا اختلفت «الدرجة العظمى» في صفحة الوزارة عن بوابة المعلم يتوقف الزر ولا يحفظ (لأن الاختبار المختار غير صحيح).</li>
+      <li>الطالب غير الموجود في بوابة المعلم، أو الموجود فيها وليس في صفحة الوزارة، يظهر اسمه باللون الأحمر لتُدخله يدويًا.</li>
+      <li>بعد النقل لا يستطيع المعلم تعديل درجات تلك الشعبة. لإعادة فتح التعديل: امسح خانة «تم النقل» في ورقة «حالة_الدرجات».</li>
+      <li>الزر لا يعرف كلمة مرور البوابة التعليمية ولا يحفظها؛ يعمل داخل جلستك أنت فقط.</li>
+      <li>منتصف الفصل الدراسي لا يُرصد في بوابة المعلم.</li>
+      <li>جرّبه أول مرة على شعبة واحدة، وراجعها في صفحة الوزارة.</li>
+    </ul>
+  </div>
+  <p class="note">مدرسة الشيخ حمدان بن خميس اليوسفي (٧-١٠) صباحي</p>
+</main>
+<script>
+/* لمدرسة أخرى: املأ MOE_CFG برابط سكربت بوابة المعلم لتلك المدرسة وصفوفها، وMOE_JS برابط moe-marks.js في مستودعها. */
+var MOE_CFG = null;   // مثال: { api: 'https://script.google.com/macros/s/.../exec', grades: ['الخامس','السادس'] }
+var MOE_JS = 'https://hamdanschool2006-maker.github.io/absence-form/moe-marks.js';
+var pre = MOE_CFG ? 'window.HM_MOE_CFG=' + JSON.stringify(MOE_CFG) + ';' : '';
+document.getElementById('bm').href = "javascript:(function(){" + pre + "if(window.__hmMarks){window.__hmMarks.show();return;}var s=document.createElement('script');s.charset='utf-8';s.src='" + MOE_JS + "?v='+Date.now();s.onload=function(){window.__hmMarks&&window.__hmMarks.show();};s.onerror=function(){alert('تعذر تحميل زر بوابة المعلم. تحقق من الإنترنت.');};document.body.appendChild(s);})();";
+</script>
+</body>
+</html>

@@ -221,6 +221,30 @@ input[type=date].ctl::-webkit-date-and-time-value{text-align:right}
 .me2 .ids span{display:block;font-size:12px;opacity:.8}
 .me2 .ids b{display:block;font-size:17px;letter-spacing:.5px;direction:ltr;text-align:right}
 .empty{text-align:center;color:var(--muted);padding:20px}
+/* رصد الدرجات */
+.mkc{display:block;width:100%;text-align:right;background:var(--card);border:2px solid transparent;border-radius:20px;padding:14px 16px;margin-bottom:10px;box-shadow:0 6px 18px rgba(90,70,40,.06)}
+.mkc:hover{border-color:var(--border)}
+.mkc b{display:block;font-size:17px;font-weight:700;line-height:1.45}
+.mkc small{display:block;color:var(--muted);font-size:14px}
+.mks{display:inline-block;font-style:normal;font-size:13px;font-weight:700;border-radius:8px;padding:1px 9px;margin-top:6px;margin-inline-end:6px}
+.mks.no{background:var(--maroon-soft);color:var(--maroon)}
+.mks.ok{background:#dff1e8;color:#0f6b47}
+.mks.mv{background:#e1ebf7;color:#1a4f8c}
+.mks.dr{background:#fbecd0;color:#9a5a00}
+.mkr{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:18px;padding:9px 12px;margin-bottom:8px;border:2px solid transparent}
+.mkr>small{color:var(--muted);min-width:22px;text-align:center;flex:none}
+.mkr .nm{flex:1;min-width:0;font-weight:500;font-size:16px;line-height:1.45}
+.mkin{width:66px;flex:none;text-align:center;font-size:20px;font-weight:700;background:#fff;border:2px solid var(--border);border-radius:14px;padding:7px 4px;direction:ltr;min-height:46px}
+.mkin:disabled{opacity:.65}
+.mkin::placeholder{color:var(--maroon);font-size:14px;font-weight:500;opacity:1}
+.mkab{flex:none;width:46px;height:46px;border:2px solid var(--border);background:var(--field);border-radius:14px;font-weight:700;font-size:17px;padding:0}
+.mkab[aria-pressed="true"]{background:var(--maroon);border-color:var(--maroon);color:#fff}
+.mkab:disabled{opacity:.6;cursor:default}
+.mkr.bad,.mkr.miss{border-color:var(--maroon);background:var(--maroon-soft)}
+.mkbar{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;display:flex;align-items:center;gap:12px;background:var(--card);border:2px solid var(--border);border-radius:22px;padding:10px 12px;margin-top:16px;box-shadow:0 -6px 22px rgba(90,70,40,.16)}
+.mkbar .btn{margin:0;flex:1;padding:12px;font-size:18px}
+.mkbar span{color:var(--muted);font-size:14px;flex:none;line-height:1.4;text-align:center}
+.mkbar span b{display:block;color:var(--ink);font-size:18px}
 /* الجدول المدرسي */
 .dtabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:20px 0 14px}
 .dtabs button{border:2px solid var(--border);background:var(--card);border-radius:14px;padding:9px 2px;font-size:15px;font-weight:500}
@@ -378,8 +402,12 @@ html[data-skin] .nbar span, html[data-skin] .sv-progress .bar i{
 html[data-skin] .me2, html[data-skin] .clock{ background:linear-gradient(135deg,var(--sk-g1),var(--sk-g2)) !important; }
 html[data-skin] .info-card{ background:var(--sk-info) !important; }
 html[data-skin] .note, html[data-skin] .ib, html[data-skin] .kv-btn, html[data-skin] .sms-chip,
-html[data-skin] .sv-opts span, html[data-skin] .sv-text, html[data-skin] .ntxt{ background:var(--sk-white) !important; color:var(--ink); }
+html[data-skin] .sv-opts span, html[data-skin] .sv-text, html[data-skin] .ntxt, html[data-skin] .mkin{ background:var(--sk-white) !important; color:var(--ink); }
 html[data-skin] .success-box{ background:var(--sk-ok) !important; }
+html[data-skin="night"] .mks.ok{ background:#1f3a33; color:#9fe0c0; }
+html[data-skin="night"] .mks.mv{ background:#22324f; color:#a9c6f0; }
+html[data-skin="night"] .mks.dr{ background:#3a3020; color:#f0c46a; }
+html[data-skin="night"] .mkab[aria-pressed="true"]{ color:#1a1306; }
 html[data-skin] .login-announce{ background:var(--gold-soft) !important; border-color:var(--gold) !important; }
 html[data-skin] .login-announce b{ color:var(--gold-deep) !important; }
 
@@ -465,6 +493,10 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 12l2 2 4-4"/></svg></span>
         <b>رصد الغياب</b><small>رصد غياب الطلاب وسجل الغياب</small>
       </button>
+      <button class="tile" id="goMarks">
+        <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h7"/><path d="M14 2v6h6v4"/><path d="M8 12h5M8 16h3"/><path d="M19.5 14.5l2 2-5 5H14.5v-2z"/></svg></span>
+        <b>رصد الدرجات</b><small>درجات طلاب شعبك: التقويم المستمر وامتحان نهاية الفصل</small>
+      </button>
       <button class="tile" id="goTT">
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M9 9v12M3 15h18"/></svg></span>
         <b>الجدول المدرسي</b><small>جدولي، والجدول العام للصفوف والمعلمين</small>
@@ -536,6 +568,29 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
     </div>
     <div id="listWrap"></div>
     <button class="back" id="recBack">› رجوع للخلف</button>
+  </section>
+
+  <!-- رصد الدرجات -->
+  <section id="marksView" class="hidden">
+    <h2 class="title">رصد الدرجات</h2>
+    <div class="card">
+      <div class="two">
+        <div class="field"><label for="mkTerm">الفصل الدراسي</label><select class="ctl" id="mkTerm"><option value="1">الفصل الأول</option><option value="2">الفصل الثاني</option></select></div>
+        <div class="field"><label for="mkExam">الاختبار</label><select class="ctl" id="mkExam"><option value="cont">التقويم المستمر</option><option value="final">امتحان نهاية الفصل</option></select></div>
+      </div>
+      <div class="hint">تظهر شعبك ومواده من الجدول المدرسي. السابع والثامن والتاسع: التقويم المستمر من ٦٠ والامتحان من ٤٠، والعاشر: التقويم المستمر من ٤٠ والامتحان من ٦٠. الرياضة المدرسية والفنون التشكيلية والمهارات الموسيقية وتقنية المعلومات والمهارات الحياتية: التقويم المستمر فقط من ١٠٠.</div>
+    </div>
+    <div id="mkList" style="margin-top:22px"></div>
+    <button class="back" data-home>› رجوع للخلف</button>
+  </section>
+
+  <!-- رصد درجات شعبة -->
+  <section id="marksEntryView" class="hidden">
+    <div class="listhead" id="mkHead" style="margin-top:0"></div>
+    <div class="who" id="mkSub" style="margin:-8px 4px 16px"></div>
+    <div id="mkWrap"></div>
+    <div class="mkbar hidden" id="mkBar"><span id="mkCnt"></span><button class="btn" id="mkSave">حفظ الدرجات</button></div>
+    <button class="back" id="mkBack">› رجوع للخلف</button>
   </section>
 
   <!-- خدمات تعليمية -->
@@ -822,7 +877,7 @@ async function doLogin(){
 }
 $('loginBtn').onclick=doLogin;
 $('pass').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
-const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','eduView','ttView','myTTView','genTTView','rosterView','phoneView','reportView','notifyView'];
+const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','eduView','ttView','myTTView','genTTView','rosterView','phoneView','reportView','notifyView','marksView','marksEntryView'];
 function show(v){ VIEWS.forEach(x=>$(x).classList.toggle('hidden',x!==v)); window.scrollTo(0,0); navSync(v); }
 /* زر الرجوع في الهاتف (أو إيماءة الرجوع): يعود داخل البوابة خطوة للخلف بدل الخروج منها */
 let NAV_GUARD=false, NAV_IGNORE=false, NAV_POP=false;
@@ -845,7 +900,7 @@ window.addEventListener('popstate',()=>{
   const now=curView();
   if(now&&now!=='homeView'&&now!=='loginView'){ try{ history.pushState({bm:1},''); NAV_GUARD=true; }catch(e){} }
 });
-function logoutLocal(){ S.notify=false; store('absNotify',null); if($('ntWrap')) $('ntWrap').innerHTML=''; S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
+function logoutLocal(){ MK.list=null; MK.cur=null; $('mkList').innerHTML=''; S.notify=false; store('absNotify',null); if($('ntWrap')) $('ntWrap').innerHTML=''; S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
 // «رجوع للخلف» في رصد الغياب: من قائمة الطلاب يعود لاختيار الصف والشعبة، ومن الاختيار يعود للرئيسية
 $('recBack').onclick=()=>{
   if($('listWrap').innerHTML.trim()){
@@ -875,6 +930,7 @@ function resetUserState(){
   S.grade=''; S.section=''; S.students=[]; S.init={}; S.cur={}; S.backTo=null;
   $('listWrap').innerHTML=''; $('logWrap').innerHTML='';
   const sw=$('statsWrap'); if(sw) sw.innerHTML='';
+  MK.list=null; MK.cur=null; if($('mkList')) $('mkList').innerHTML='';
 }
 function vaSync(){
   const on=!!S.token&&!!S.viewAs;
@@ -1416,6 +1472,121 @@ const shortName=n=>{   // الاسم الأول واسم العائلة (مع م
   if(w.length>3&&/^(عبد|أبو|ابو|آل)$/.test(pre)) last=pre+' '+last;
   return w[0]+' '+last; };
 function muscatNow(){ return new Date(Date.now()+240*60000); }   // وقت مسقط (تُقرأ قيمه بدوال getUTC)
+
+/* ---------- رصد الدرجات ----------
+ getMarksClasses: شعب المعلم ومواده (من الجدول المدرسي) مع حالة الحفظ والنقل. getMarks / saveMarks: درجات شعبة ومادة.
+ لا يُحفظ إلا إذا رُصدت درجة كل الطلاب (أو «غ» للغائب). ما يُكتب قبل الحفظ يبقى مسودة في الجهاز (absMk|المفتاح).
+ بعد نقل الدرجات إلى البوابة التعليمية (moe-marks.js) تُقفل ولا تُعدَّل. */
+const MK_TERMS={'1':'الفصل الدراسي الأول','2':'الفصل الدراسي الثاني'}, MK_EXAMS={cont:'التقويم المستمر',final:'امتحان نهاية الفصل الدراسي'};
+var MK={term:'',exam:'',list:null,cur:null,seq:0};
+const mkKey=c=>[MK.term,MK.exam,c.grade,c.section,c.subj].join('|');
+const mkBad=(v,max)=>v!==''&&v!=='غ'&&(!/^\d{1,3}$/.test(v)||+v>max);
+function mkDefTerm(){ const m=muscatNow().getUTCMonth(); return (m>=7||m===0)?'1':'2'; }   // أغسطس–يناير: الفصل الأول
+$('goMarks').onclick=()=>{
+  if(!MK.term){ let t='',x=''; try{ t=sessionStorage.getItem('absMkTerm')||''; x=sessionStorage.getItem('absMkExam')||''; }catch(e){}
+    $('mkTerm').value=t||mkDefTerm(); $('mkExam').value=x||'cont'; }
+  show('marksView'); mkLoad();
+};
+$('mkTerm').onchange=$('mkExam').onchange=()=>{ store('absMkTerm',$('mkTerm').value); store('absMkExam',$('mkExam').value); mkLoad(); };
+async function mkLoad(){
+  const w=$('mkList'), seq=++MK.seq;
+  MK.term=$('mkTerm').value; MK.exam=$('mkExam').value; MK.list=null;
+  w.innerHTML='<div class="empty">جارٍ التحميل…</div>';
+  try{ const r=await call('getMarksClasses',S.token,MK.term,MK.exam); if(seq!==MK.seq) return; MK.list=r||[]; mkRender(); }
+  catch(e){ if(seq!==MK.seq) return; w.innerHTML='<div class="empty">'+esc(msg(e))+'<br><button class="ib" id="mkRetry" style="margin-top:10px">إعادة المحاولة</button></div>'; $('mkRetry').onclick=mkLoad; handleErr(e); }
+}
+function mkRender(){
+  const w=$('mkList'), L=MK.list; if(!L) return;
+  if(!L.length){ w.innerHTML='<div class="empty">'+(MK.exam==='final'?'لا توجد لك في الجدول المدرسي مواد لها امتحان نهاية الفصل.':'لا توجد لك شعب في الجدول المدرسي. راجع الإدارة.')+'</div>'; return; }
+  let h='<div class="sumbar" style="margin:0 0 6px">رُصدت '+ar(L.filter(c=>c.saved).length)+' من '+ar(L.length)+'</div>', g='';
+  L.forEach((c,i)=>{
+    if(c.grade!==g){ g=c.grade; h+='<div class="grp">الصف '+esc(g)+'</div>'; }
+    const dr=!c.moved&&!S.viewAs&&lget('absMk|'+mkKey(c));
+    h+='<button class="mkc" data-i="'+i+'"><b>'+esc(c.subj)+' — '+esc(c.grade)+' / '+ar(c.section)+'</b>'+
+      '<small>'+ar(c.count)+' طالبًا · الدرجة العظمى '+ar(c.max)+(c.saved?' · آخر حفظ '+ar(c.saved):'')+'</small>'+
+      (c.moved?'<i class="mks mv">🔒 نُقلت إلى البوابة التعليمية</i>':c.saved?'<i class="mks ok">✔ محفوظة</i>':'<i class="mks no">لم تُرصد</i>')+
+      (dr?'<i class="mks dr">درجات لم تُحفظ بعد</i>':'')+'</button>';
+  });
+  w.innerHTML=h;
+  w.querySelectorAll('.mkc').forEach(b=>b.onclick=()=>mkOpen(L[+b.dataset.i]));
+}
+async function mkOpen(c){
+  MK.cur=null; show('marksEntryView');
+  $('mkHead').innerHTML='<h3>'+esc(c.subj)+'</h3><span>'+esc(c.grade)+' / '+ar(c.section)+'</span>';
+  $('mkSub').textContent=MK_EXAMS[MK.exam]+' · '+MK_TERMS[MK.term]+' · الدرجة العظمى '+ar(c.max);
+  $('mkBar').classList.add('hidden'); $('mkWrap').innerHTML='<div class="empty">جارٍ التحميل…</div>';
+  const key=mkKey(c);
+  try{
+    const r=await call('getMarks',S.token,MK.term,MK.exam,c.grade,c.section,c.subj);
+    if($('marksEntryView').classList.contains('hidden')) return;
+    const cur={grade:c.grade,section:c.section,subj:c.subj,key:key,max:r.max,students:r.students||[],moved:r.moved===true,saved:r.saved,init:{},val:{}};
+    cur.students.forEach(s=>{ const v=r.marks&&r.marks[s.id]; cur.init[s.id]=v===undefined||v===null?'':String(v); cur.val[s.id]=cur.init[s.id]; });
+    let restored=false;
+    if(!cur.moved&&!S.viewAs){ try{ const d=JSON.parse(lget('absMk|'+key)||'null');
+      if(d) cur.students.forEach(s=>{ if(typeof d[s.id]==='string'&&d[s.id]!==cur.val[s.id]){ cur.val[s.id]=d[s.id]; restored=true; } }); }catch(e){} }
+    if(cur.moved) lset('absMk|'+key,null);
+    MK.cur=cur; mkEntry();
+    if(restored) toast('استُعيدت درجات أدخلتها في هذا الجهاز ولم تحفظها بعد.');
+  }catch(e){ $('mkWrap').innerHTML='<div class="empty">'+esc(msg(e))+'</div>'; handleErr(e); }
+}
+const mkRO=()=>!MK.cur||MK.cur.moved||!!S.viewAs;
+const mkDirty=()=>!!MK.cur&&MK.cur.students.some(s=>MK.cur.val[s.id]!==MK.cur.init[s.id]);
+function mkDraft(){ const c=MK.cur; if(!c||mkRO()) return; lset('absMk|'+c.key,mkDirty()?JSON.stringify(c.val):null); }
+function mkEntry(){
+  const c=MK.cur, w=$('mkWrap'), ro=mkRO();
+  let h=c.moved?'<div class="nnote">🔒 نُقلت هذه الدرجات إلى البوابة التعليمية، فلا يمكن تعديلها هنا. للتعديل راجع الإدارة.</div>'
+    :S.viewAs?'<div class="nnote">للاطلاع فقط، لا يمكن الحفظ من صفحة معلم آخر.</div>'
+    :'<div class="hint" style="margin:0 2px 14px">أدخل درجة كل طالب عددًا صحيحًا من ٠ إلى '+ar(c.max)+'، واضغط «غ» للطالب الغائب. لا تُحفظ الدرجات إلا بعد رصد جميع الطلاب، ويمكنك تعديلها بعد الحفظ حتى تُنقل إلى البوابة التعليمية.</div>';
+  if(!c.students.length) h+='<div class="empty">لا يوجد طلاب في هذه الشعبة.</div>';
+  c.students.forEach((s,i)=>{
+    h+='<div class="mkr" data-id="'+esc(s.id)+'"><small>'+ar(s.m||i+1)+'</small><span class="nm">'+esc(s.name)+'</span>'+
+      '<input class="mkin" type="text" inputmode="numeric" enterkeyhint="next" autocomplete="off" maxlength="3" aria-label="درجة '+esc(s.name)+'">'+
+      '<button class="mkab" type="button" aria-pressed="false" aria-label="غائب: '+esc(s.name)+'">غ</button></div>';
+  });
+  w.innerHTML=h;
+  const rows=[...w.querySelectorAll('.mkr')];
+  rows.forEach((row,i)=>{
+    const id=row.dataset.id, inp=row.querySelector('.mkin'), ab=row.querySelector('.mkab');
+    const sync=()=>{ const v=c.val[id], a=v==='غ';
+      ab.setAttribute('aria-pressed',a); if(inp.value!==(a?'':v)) inp.value=a?'':v; inp.placeholder=a?'غائب':'';
+      inp.disabled=ro||a; ab.disabled=ro; row.classList.toggle('bad',mkBad(v,c.max)); };
+    inp.oninput=()=>{ const v=inp.value.replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/\D/g,'').slice(0,3);
+      c.val[id]=v; row.classList.remove('miss'); sync(); mkDraft(); mkCount(); };
+    inp.onkeydown=e=>{ if(e.key!=='Enter') return; e.preventDefault();
+      const n=rows.slice(i+1).map(r=>r.querySelector('.mkin')).find(x=>!x.disabled); if(n) n.focus(); else inp.blur(); };
+    ab.onclick=()=>{ c.val[id]=c.val[id]==='غ'?'':'غ'; row.classList.remove('miss'); sync(); mkDraft(); mkCount(); };
+    sync();
+  });
+  $('mkBar').classList.toggle('hidden',ro||!c.students.length);
+  mkCount();
+}
+function mkCount(){
+  const c=MK.cur; if(!c) return;
+  const n=c.students.filter(s=>c.val[s.id]!=='').length, bad=c.students.filter(s=>mkBad(c.val[s.id],c.max)).length;
+  $('mkCnt').innerHTML='<b>'+ar(n)+' / '+ar(c.students.length)+'</b>'+(bad?'<em style="color:var(--maroon);font-style:normal">'+ar(bad)+' غير صحيحة</em>':'رُصد');
+}
+$('mkSave').onclick=async()=>{
+  const c=MK.cur; if(!c||mkRO()) return;
+  const rows=[...$('mkWrap').querySelectorAll('.mkr')], miss=[], bad=[];
+  c.students.forEach((s,i)=>{ const v=c.val[s.id]; if(v==='') miss.push(i); else if(mkBad(v,c.max)) bad.push(i); });
+  rows.forEach((r,i)=>r.classList.toggle('miss',miss.indexOf(i)>-1));
+  if(miss.length||bad.length){
+    const f=rows[(miss.length?miss:bad)[0]]; f.scrollIntoView({behavior:'smooth',block:'center'});
+    setTimeout(()=>{ const x=f.querySelector('.mkin'); if(x&&!x.disabled) x.focus({preventScroll:true}); },400);
+    toast(miss.length?'لم تُحفظ الدرجات: '+ar(miss.length)+' طالب دون درجة (مظلَّلون باللون الأحمر).':'درجة غير صحيحة: أدخل عددًا صحيحًا من ٠ إلى '+ar(c.max)+'.',true);
+    return;
+  }
+  const b=$('mkSave'); b.disabled=true; b.textContent='جارٍ الحفظ…';
+  try{
+    const r=await call('saveMarks',S.token,{term:MK.term,exam:MK.exam,grade:c.grade,section:c.section,subj:c.subj,marks:c.val});
+    c.students.forEach(s=>{ c.init[s.id]=c.val[s.id]; }); lset('absMk|'+c.key,null);
+    const it=(MK.list||[]).find(x=>mkKey(x)===c.key); if(it) it.saved=r.saved;
+    toast('تم حفظ درجات '+ar(r.count)+' طالبًا.');
+    show('marksView'); mkRender();
+  }catch(e){ handleErr(e); }
+  finally{ b.disabled=false; b.textContent='حفظ الدرجات'; }
+};
+$('mkBack').onclick=()=>{ show('marksView'); mkRender(); };   // ما لم يُحفظ يبقى مسودة في الجهاز
 function ttToday(){ const g=muscatNow().getUTCDay(); return g<=4?g:-1; }        // 0=الأحد … 4=الخميس، و-1 في الإجازة
 function ttLoad(){
   if(!TT){ try{ TT=ttNorm(JSON.parse(lget('absTT')||'null')); }catch(e){ TT=null; } }
