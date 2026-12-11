@@ -16,6 +16,9 @@
   var EXAMS = { cont: 'التقويم المستمر', final: 'امتحان نهاية الفصل الدراسي' };
   var SUBJECTS = ['التربية الإسلامية', 'اللغة العربية', 'اللغة الإنجليزية', 'الرياضيات', 'العلوم', 'الأحياء', 'الفيزياء', 'الكيمياء',
     'الدراسات الاجتماعية', 'الرياضة المدرسية', 'الفنون التشكيلية', 'المهارات الموسيقية', 'تقنية المعلومات', 'المهارات الحياتية'];
+  // أسماء المواد في البوابة التعليمية حين تختلف عن بوابة المعلم
+  var ALIAS = { 'الرياضة المدرسية': ['التربية البدنية والصحية', 'التربية البدنية', 'الرياضة'], 'الفنون التشكيلية': ['الفنون البصرية'],
+    'المهارات الموسيقية': ['الفنون الموسيقية', 'الموسيقى'], 'تقنية المعلومات': ['الحاسوب'], 'المهارات الحياتية': ['المهارات الحياتيه'] };
   var AR = '٠١٢٣٤٥٦٧٨٩';
   var ar = function (n) { return String(n).replace(/\d/g, function (d) { return AR[d]; }); };
   var en = function (s) { return String(s == null ? '' : s).replace(/[٠-٩]/g, function (d) { return AR.indexOf(d); }); };
@@ -106,6 +109,9 @@
   function sels(d) {
     var all = [].slice.call(d.querySelectorAll('select')).filter(function (s) { return !s.closest('#hmMk'); });
     var out = {}, used = [];
+    // معرّفات صفحة الوزارة المعروفة أولًا، ثم العناوين والمحتوى احتياطًا إن تغيّرت
+    var IDS = { grade: 'SchoolFilterCtrl1_ddlGrades', term: 'ddlTerm', exam: 'ddlExam', subj: 'ddlSubject', sec: 'ddlClass' };
+    Object.keys(IDS).forEach(function (k) { var e = d.getElementById(IDS[k]); if (e && e.tagName === 'SELECT') { out[k] = e; used.push(e); } });
     var rules = [
       ['exam', /الاختبار|نوعالاختبار/, function (o) { return o.indexOf('التقويمالمستمر') > -1; }],
       ['term', /الفصلالدراسي/, function (o) { return o.indexOf('الفصلالاول') > -1 && o.indexOf('التقويم') < 0; }],
@@ -114,6 +120,7 @@
       ['sec', /الشعبه/, null]
     ];
     rules.forEach(function (r) {
+      if (out[r[0]]) return;
       var byLbl = all.filter(function (s) { return used.indexOf(s) < 0 && r[1].test(nz(labelOf(s)).replace(/[:：]/g, '')); });
       var s = byLbl[0];
       if (!s && r[2]) s = all.filter(function (x) { return used.indexOf(x) < 0 && r[2](optsText(x)); })[0];
@@ -127,7 +134,10 @@
     grade: function (t, g) { return nz(t).indexOf(nz(g)) > -1; },
     term: function (t, v) { t = nz(t); return t.indexOf(v === '1' ? 'الاول' : 'الثاني') > -1 && t.indexOf('منتصف') < 0; },
     exam: function (t, v) { t = nz(t); return v === 'cont' ? t.indexOf('التقويمالمستمر') > -1 : (t.indexOf('نهايه') > -1 && t.indexOf('منتصف') < 0); },
-    subj: function (t, v) { var a = nz(t).replace(/^ال/, ''), b = nz(v).replace(/^ال/, ''); return !!a && (a === b || a.indexOf(b) > -1 || b.indexOf(a) > -1); },
+    subj: function (t, v) {
+      var a = nz(t).replace(/^ال/, ''), names = [v].concat(ALIAS[v] || []);
+      return !!a && names.some(function (n) { var b = nz(n).replace(/^ال/, ''); return a === b || a.indexOf(b) > -1 || b.indexOf(a) > -1; });
+    },
     sec: function (t, v) { var m = en(t).match(/(\d+)\s*$/); return !!m && Number(m[1]) === Number(v); }
   };
   function findOpt(sel, kind, v) {
@@ -182,9 +192,10 @@
     if (proto && proto.set) proto.set.call(inp, v); else inp.value = v;
     ['input', 'change', 'keyup', 'blur'].forEach(function (t) { try { inp.dispatchEvent(new W.Event(t, { bubbles: true })); } catch (e) {} });
   }
+  function btn(d, id, re) { var b = d.getElementById(id); return b || findBtn(d, re); }
   function findBtn(d, re) {
     var c = [].slice.call(d.querySelectorAll('input[type=submit],input[type=button],button,a')).filter(function (b) { return !b.closest('#hmMk') && b.id !== 'hmMkFab'; });
-    for (var i = 0; i < c.length; i++) { var t = nz(c[i].value || txt(c[i])); if (re.test(t)) return c[i]; }
+    for (var i = 0; i < c.length; i++) { var t = nz(c[i].value || c[i].title || c[i].alt || txt(c[i])); if (re.test(t)) return c[i]; }
     return null;
   }
   var NOWIN = 'لا يوجد فترة سماحية';
@@ -241,6 +252,8 @@
     var b = $('hmMkFill'); b.disabled = true; b.textContent = 'جارٍ إحضار الدرجات…';
     tapi('moeMarksGet', c.term, c.exam, c.grade, c.section, c.subj).then(function (data) {
       var r = fill(document, data, false);
+      var tot = /عدد\s*الطلبة\s*[:：]?\s*([\d٠-٩]+)/.exec(bodyText(document));
+      if (tot && Number(en(tot[1])) > r.total) r.paged = Number(en(tot[1]));
       var key = { term: c.term, exam: c.exam, grade: c.grade, section: c.section, subj: c.subj, t: Date.now() };
       sset(PEND, JSON.stringify(key));
       bd.innerHTML = '<div><b>' + esc(c.subj) + ' — ' + esc(c.grade) + ' / ' + ar(c.section) + '</b> <span class="mu">' + EXAMS[c.exam] + '، ' + TERMS[c.term] + '</span></div>' +
@@ -277,7 +290,8 @@
     }).catch(function (e) { if (sget(TOK)) { bd.innerHTML = '<div class="er">' + esc(e.message) + '</div><button class="btn g" id="hmMkBk">رجوع</button>'; $('hmMkBk').onclick = function () { sset(PEND, null); start(); }; } });
   }
   function report(r, quiet) {
-    var h = quiet ? '' : '<div class="s">عُبّئت درجات ' + ar(r.filled) + ' طالب' + (r.same ? '، و' + ar(r.same) + ' كانت مطابقة' : '') + ' (من ' + ar(r.total) + ' في الصفحة).</div>';
+    var h = r.paged ? '<div class="er">في الشعبة ' + ar(r.paged) + ' طالبًا والظاهر ' + ar(r.total) + ' فقط: اختر «عرض ٥٠ صف» في الصفحة ثم أعد التعبئة.</div>' : '';
+    h += quiet ? '' : '<div class="s">عُبّئت درجات ' + ar(r.filled) + ' طالب' + (r.same ? '، و' + ar(r.same) + ' كانت مطابقة' : '') + ' (من ' + ar(r.total) + ' في الصفحة).</div>';
     if (r.miss.length) h += '<div class="er">ليست لهم درجة في بوابة المعلم (تُركت خاناتهم كما هي):<ul><li>' + r.miss.map(esc).join('</li><li>') + '</li></ul></div>';
     if (r.barred.length) h += '<div class="mu">محرومون أو خاناتهم مقفلة:<ul><li>' + r.barred.map(esc).join('</li><li>') + '</li></ul></div>';
     if (r.extra.length) h += '<div class="er">في بوابة المعلم وليسوا في صفحة الوزارة:<ul><li>' + r.extra.map(esc).join('</li><li>') + '</li></ul></div>';
@@ -323,7 +337,7 @@
     return IFR;
   }
   function tame(w) {
-    try { w.alert = function (m) { w.top.__hmMkAlerts = (w.top.__hmMkAlerts || []).concat(String(m)); }; w.confirm = function () { return true; }; } catch (e) {}
+    try { w.alert = function (m) { w.top.__hmMkAlerts = (w.top.__hmMkAlerts || []).concat(String(m)); }; w.confirm = function () { return true; }; w.showModalDialog = function () { return true; }; } catch (e) {}
   }
   // ينفّذ action ثم ينتظر هدوء الصفحة: إعادة تحميل كاملة، أو تحديث جزئي (UpdatePanel)، أو لا شيء
   function step(action, minWait, needLoad) {
@@ -379,7 +393,7 @@
       var d = IFR.contentDocument, c = current(d);
       if (c.grade !== it.grade || c.term !== term || c.exam !== exam || c.subj !== it.subj || c.section !== String(Number(it.section)))
         throw new Error('تغيّر الاختيار في صفحة الوزارة قبل العرض (الظاهر: ' + [selText(c.S.grade), selText(c.S.term), selText(c.S.exam), selText(c.S.subj), selText(c.S.sec)].join(' / ') + ').');
-      var b = findBtn(d, /^عرض$/); if (!b) throw new Error('لم أجد زر «عرض» في صفحة الوزارة.');
+      var b = btn(d, 'btnShow', /^عرض$/); if (!b) throw new Error('لم أجد زر «عرض» في صفحة الوزارة.');
       return step(function () { b.click(); }, 1500).then(function (d2) { return allRows(d2); });
     }
     return Promise.resolve().then(next);
@@ -388,7 +402,7 @@
   function allRows(d) {
     var total = /عدد\s*الطلبة\s*[:：]?\s*([\d٠-٩]+)/.exec(bodyText(d)), n = total ? Number(en(total[1])) : 0;
     if (!n || blocks(d).length >= n) return d;
-    var ps = [].slice.call(d.querySelectorAll('select')).filter(function (s) { return /عرض|صف/.test(labelOf(s) + ' ' + txt(s.parentElement)) && /^\d+$/.test(en(selText(s))); });
+    var ps = [].slice.call(d.querySelectorAll('select[id$="ddlItemsPerPage"]')).concat([].slice.call(d.querySelectorAll('select')).filter(function (s) { return /عرض|صف/.test(labelOf(s) + ' ' + txt(s.parentElement)) && /^\d+$/.test(en(selText(s))); }));
     var p = ps[0]; if (!p) return d;
     var best = null; for (var k = 0; k < p.options.length; k++) { var v = Number(en(p.options[k].text)); if (v && (!best || v > Number(en(best.text)))) best = p.options[k]; }
     if (!best || best.value === p.value) return d;
@@ -413,7 +427,8 @@
           res = fill(d, data, false);
           if (!res.filled && !res.same) throw new Error('لم يُطابَق أي طالب بين بوابة المعلم وصفحة الوزارة، فلم يُحفظ شيء.');
           stt('جارٍ الحفظ…'); window.__hmMkAlerts = [];
-          var b = findBtn(d, /^حفظ$/); if (!b) throw new Error('لم أجد زر «حفظ» في صفحة الوزارة.');
+          var b = btn(d, 'btnSave', /^حفظ$/); if (!b) throw new Error('لم أجد زر «حفظ» في صفحة الوزارة.');
+          if (b.disabled) throw new Error('زر «حفظ» في صفحة الوزارة مقفل (لا توجد فترة سماحية أو هناك درجة غير مقبولة).');
           return step(function () { b.click(); }, 2000);
         })
         .then(function (d2) {
@@ -448,6 +463,15 @@
     nextItem();
   }
 
+  // أيقونة داخل الصفحة بجوار زر «عرض»: تعبئة الشعبة الظاهرة مباشرة
+  (function inline() {
+    var show = document.getElementById('btnShow'); if (!show || $('hmMkInline')) return;
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'hmMkInline';
+    b.textContent = '📝 تعبئة الدرجات من بوابة المعلم';
+    b.style.cssText = 'margin:0 12px;vertical-align:middle;background:#7a1c22;color:#fff;border:0;border-radius:8px;padding:5px 14px;font:bold 14px Tahoma,Arial,sans-serif;cursor:pointer';
+    b.onclick = function (e) { e.preventDefault(); open(); if (sget(TOK) && !busy && !sget(PEND)) fillHere(); };
+    show.parentNode.insertBefore(b, show.nextSibling);
+  })();
   // بعد الحفظ اليدوي تُحمَّل الصفحة من جديد: تُفتح النافذة تلقائيًا للتحقق
   if (sget(PEND) && sget(TOK)) open();
 })();
