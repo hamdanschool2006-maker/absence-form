@@ -222,6 +222,9 @@ input[type=date].ctl::-webkit-date-and-time-value{text-align:right}
 .me2 .ids b{display:block;font-size:17px;letter-spacing:.5px;direction:ltr;text-align:right}
 .empty{text-align:center;color:var(--muted);padding:20px}
 /* رصد الدرجات */
+.soon{display:inline-block;font-family:"Tajawal",sans-serif;font-style:normal;font-size:13px;font-weight:700;vertical-align:middle;background:var(--maroon);color:#fff;border-radius:999px;padding:1px 10px;margin-inline-start:6px}
+.tile.locked{opacity:.75}
+.tile.locked .ic{filter:grayscale(.6)}
 .mkc{display:block;width:100%;text-align:right;background:var(--card);border:2px solid transparent;border-radius:20px;padding:14px 16px;margin-bottom:10px;box-shadow:0 6px 18px rgba(90,70,40,.06)}
 .mkc:hover{border-color:var(--border)}
 .mkc b{display:block;font-size:17px;font-weight:700;line-height:1.45}
@@ -495,7 +498,7 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
       </button>
       <button class="tile" id="goMarks">
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h7"/><path d="M14 2v6h6v4"/><path d="M8 12h5M8 16h3"/><path d="M19.5 14.5l2 2-5 5H14.5v-2z"/></svg></span>
-        <b>رصد الدرجات</b><small>درجات طلاب شعبك: التقويم المستمر وامتحان نهاية الفصل</small>
+        <b>رصد الدرجات <i class="soon hidden" id="mkSoon">قريبًا</i></b><small>درجات طلاب شعبك: التقويم المستمر وامتحان نهاية الفصل</small>
       </button>
       <button class="tile" id="goTT">
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M9 9v12M3 15h18"/></svg></span>
@@ -806,6 +809,7 @@ function setSession(r){
   S.token=r.token; S.name=r.name; S.civil=r.civil||''; store('absCivil',S.civil); S.classes=r.classes; S.today=r.today; S.canLog=r.canLog!==false; S.canStats=r.canStats===true;
   store('absToken',r.token); store('absName',r.name); store('absLog',S.canLog?'1':'0'); store('absStats',S.canStats?'1':'0');
   // إحصائية الدخول تُرسل في الخلفية بعد ظهور الصفحة، فلا ينتظرها المعلم
+  try{ mkGate(); }catch(e){}
   if(r.track){ const tk=r.token; setTimeout(()=>{ rawCall('track',tk).catch(()=>{}); },1500); }
 }
 // إذا انتهت الجلسة والجهاز محفوظ بـ«تذكرني» تُجدَّد الجلسة تلقائيًا ويُعاد الطلب
@@ -878,7 +882,7 @@ async function doLogin(){
 $('loginBtn').onclick=doLogin;
 $('pass').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
 const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','eduView','ttView','myTTView','genTTView','rosterView','phoneView','reportView','notifyView','marksView','marksEntryView'];
-function show(v){ VIEWS.forEach(x=>$(x).classList.toggle('hidden',x!==v)); window.scrollTo(0,0); navSync(v); }
+function show(v){ VIEWS.forEach(x=>$(x).classList.toggle('hidden',x!==v)); window.scrollTo(0,0); navSync(v); if(v==='homeView'){ try{ mkGate(); }catch(e){} } }
 /* زر الرجوع في الهاتف (أو إيماءة الرجوع): يعود داخل البوابة خطوة للخلف بدل الخروج منها */
 let NAV_GUARD=false, NAV_IGNORE=false, NAV_POP=false;
 const curView=()=>VIEWS.find(x=>!$(x).classList.contains('hidden'));
@@ -1482,7 +1486,14 @@ var MK={term:'',exam:'',list:null,cur:null,seq:0};
 const mkKey=c=>[MK.term,MK.exam,c.grade,c.section,c.subj].join('|');
 const mkBad=(v,max)=>v!==''&&v!=='غ'&&(!/^\d{1,3}$/.test(v)||+v>max);
 function mkDefTerm(){ const m=muscatNow().getUTCMonth(); return (m>=7||m===0)?'1':'2'; }   // أغسطس–يناير: الفصل الأول
+/* قسم رصد الدرجات مقفل مؤقتًا («قريبًا») إلا لمن في MK_OPEN (بالرقم المدني لصاحب الحساب نفسه، حتى في «عرض صفحة معلم»).
+ لفتحه للجميع: اجعل MK_OPEN = null */
+var MK_OPEN=['14817022'];
+function mkMyCivil(){ if(!S.viewAs) return S.civil||''; try{ return (JSON.parse(lget('absProfile')||'{}').civil)||''; }catch(e){ return ''; } }
+function mkAllowed(){ return !MK_OPEN||MK_OPEN.indexOf(String(mkMyCivil()))>-1; }
+function mkGate(){ const ok=mkAllowed(); $('mkSoon').classList.toggle('hidden',ok); $('goMarks').classList.toggle('locked',!ok); }
 $('goMarks').onclick=()=>{
+  if(!mkAllowed()){ toast('قسم رصد الدرجات قريبًا.'); return; }
   if(!MK.term){ let t='',x=''; try{ t=sessionStorage.getItem('absMkTerm')||''; x=sessionStorage.getItem('absMkExam')||''; }catch(e){}
     $('mkTerm').value=t||mkDefTerm(); $('mkExam').value=x||'cont'; }
   show('marksView'); mkLoad();
