@@ -1607,7 +1607,7 @@ function mkEntry(){
   c.students.forEach((s,i)=>{
     h+='<div class="mkr" data-id="'+esc(s.id)+'"><small>'+ar(s.m||i+1)+'</small><span class="nm">'+esc(s.name)+'</span>'+
       '<input class="mkin" type="text" inputmode="numeric" enterkeyhint="next" autocomplete="off" maxlength="3" aria-label="درجة '+esc(s.name)+'">'+
-      (c.noAbs?'':'<button class="mkab" type="button" aria-pressed="false" aria-label="غائب: '+esc(s.name)+'">غ</button>')+'</div>';
+      (c.noAbs?'':'<button class="mkab" type="button" tabindex="-1" aria-pressed="false" aria-label="غائب: '+esc(s.name)+'">غ</button>')+'</div>';
   });
   w.innerHTML=h;
   const rows=[...w.querySelectorAll('.mkr')];
