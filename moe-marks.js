@@ -229,18 +229,48 @@
     if (!sget(TOK)) { loginView(''); return; }
     var pend = null; try { pend = JSON.parse(sget(PEND) || 'null'); } catch (e) {}
     if (pend) { checkPending(pend); return; }
-    var c = current(document), def = c.term || (function () { var m = new Date().getMonth(); return (m >= 7 || m === 0) ? '1' : '2'; })();
+    var c = current(document), def = c.term || defTerm();
     var gsel = GRADES.map(function (g) { return '<option' + (g === c.grade ? ' selected' : '') + '>' + g + '</option>'; }).join('');
     bd.innerHTML = '<div class="mu">المستخدم: ' + esc(sget('hmMkName') || '') + ' — <a href="#" id="hmMkOut">خروج</a></div>' +
+      '<div id="hmMkSum" class="s" style="margin-top:8px">جارٍ البحث عن الدرجات المحفوظة في بوابة المعلم…</div>' +
+      '<button class="btn" id="hmMkAllGo" disabled>نقل كل الدرجات المحفوظة وحفظها</button>' +
+      '<div class="mu" style="margin-top:6px">' + TERMS[def] + ' — <a href="#" id="hmMkTerm">' + (def === '1' ? 'التبديل إلى الفصل الثاني' : 'التبديل إلى الفصل الأول') + '</a></div>' +
+      '<details style="margin-top:12px"><summary class="mu" style="cursor:pointer">خيارات أخرى (صف أو شعبة محددة)</summary>' +
       '<div class="two" style="margin-top:8px"><div>الفصل الدراسي<select id="hmMkT"><option value="1"' + (def === '1' ? ' selected' : '') + '>الفصل الأول</option><option value="2"' + (def === '2' ? ' selected' : '') + '>الفصل الثاني</option></select></div>' +
       '<div>الاختبار<select id="hmMkE"><option value="cont"' + (c.exam !== 'final' ? ' selected' : '') + '>التقويم المستمر</option><option value="final"' + (c.exam === 'final' ? ' selected' : '') + '>امتحان نهاية الفصل</option></select></div></div>' +
       '<div>الصف<select id="hmMkG">' + gsel + '</select></div>' +
-      '<button class="btn" id="hmMkGo">عرض الشعب والمواد</button>' +
-      '<div class="s" style="margin-top:14px"><b>أو: تعبئة الصفحة الظاهرة فقط</b><div class="mu">اختر في صفحة الوزارة الصف والفصل والاختبار والمادة والشعبة واضغط «عرض»، ثم اضغط هنا. تُملأ الدرجات في الصفحة لتراجعها، ثم تضغط أنت «حفظ».</div>' +
-      '<button class="btn b" id="hmMkFill">تعبئة الصفحة الظاهرة</button></div>';
+      '<button class="btn g" id="hmMkGo">عرض الشعب والمواد</button>' +
+      '<div class="s" style="margin-top:14px"><b>تعبئة الصفحة الظاهرة فقط</b><div class="mu">اختر في صفحة الوزارة الصف والفصل والاختبار والمادة والشعبة واضغط «عرض»، ثم اضغط هنا. تُملأ الدرجات في الصفحة لتراجعها، ثم تضغط أنت «حفظ».</div>' +
+      '<button class="btn b" id="hmMkFill">تعبئة الصفحة الظاهرة</button></div></details>';
     $('hmMkOut').onclick = function (e) { e.preventDefault(); sset(TOK, null); loginView(''); };
+    $('hmMkTerm').onclick = function (e) { e.preventDefault(); sset('hmMkTermSel', def === '1' ? '2' : '1'); start(); };
     $('hmMkGo').onclick = function () { list($('hmMkT').value, $('hmMkE').value, $('hmMkG').value); };
     $('hmMkFill').onclick = fillHere;
+    pending(def);
+  }
+  function defTerm() { var t = sget('hmMkTermSel'); if (t === '1' || t === '2') return t; var m = new Date().getMonth(); return (m >= 7 || m === 0) ? '1' : '2'; }
+  // كل ما حُفظ في بوابة المعلم ولم يُنقل بعد، لكل الصفوف والاختبارين في الفصل
+  function pending(term) {
+    var jobs = [];
+    GRADES.forEach(function (g) { ['cont', 'final'].forEach(function (e) { jobs.push({ g: g, e: e }); }); });
+    var seq = (pending.seq = (pending.seq || 0) + 1);
+    Promise.all(jobs.map(function (j) {
+      return tapi('moeMarks', term, j.e, j.g).then(function (L) { return (L || []).map(function (x) { x.exam = j.e; x.term = term; return x; }); });
+    })).then(function (lists) {
+      if (seq !== pending.seq || !$('hmMkSum')) return;
+      var all = [].concat.apply([], lists), todo = all.filter(function (x) { return x.saved && !x.moved; });
+      var moved = all.filter(function (x) { return x.moved; }).length, notYet = all.filter(function (x) { return !x.saved; }).length;
+      var by = {}; todo.forEach(function (x) { var k = x.grade + ' — ' + EXAMS[x.exam]; by[k] = (by[k] || 0) + 1; });
+      $('hmMkSum').innerHTML = todo.length
+        ? '<b>جاهزة للنقل: ' + ar(todo.length) + ' (شعبة ومادة)</b><ul><li>' + Object.keys(by).map(function (k) { return esc(k) + ': ' + ar(by[k]); }).join('</li><li>') + '</li></ul>' +
+          '<div class="mu">نُقلت سابقًا: ' + ar(moved) + ' — لم يرصدها المعلمون بعد: ' + ar(notYet) + '</div>'
+        : '<b>لا توجد درجات جديدة للنقل.</b><div class="mu">نُقلت سابقًا: ' + ar(moved) + ' — لم يرصدها المعلمون بعد: ' + ar(notYet) + '</div>';
+      var b = $('hmMkAllGo'); b.disabled = !todo.length;
+      b.onclick = function () {
+        if (!confirm('سيُدخَل ' + ar(todo.length) + ' كشفًا ويُحفظ في البوابة التعليمية واحدًا بعد الآخر. لا تغلق الصفحة حتى ينتهي. هل تبدأ؟')) return;
+        run(term, null, todo);
+      };
+    }).catch(function (e) { if (seq === pending.seq && $('hmMkSum') && sget(TOK)) $('hmMkSum').innerHTML = '<span class="er">' + esc(e.message) + '</span>'; });
   }
 
   /* ---------- تعبئة الصفحة الظاهرة (يدوي) ---------- */
@@ -415,13 +445,14 @@
     var load = function () { window.__hmMkAlerts = []; return step(function (f) { f.src = location.href.split('#')[0]; }, 800, true); };
     function nextItem() {
       if (i >= items.length) return finish();
-      var it = items[i++], L = '<b>' + esc(it.subj) + ' / ' + ar(it.section) + '</b> ';
+      var it = items[i++], T = it.term || term, E = it.exam || exam;
+      var L = '<b>' + esc(it.subj) + ' — ' + esc(it.grade) + ' / ' + ar(it.section) + '</b> <span class="mu">' + EXAMS[E] + '</span> ';
       var line = document.createElement('div'); line.className = 's'; line.innerHTML = L + '<span class="mu st">جارٍ فتح الكشف…</span>';
       $('hmMkProg').textContent = 'جارٍ الإدخال (' + ar(i) + ' من ' + ar(items.length) + ')… لا تغلق الصفحة ولا تنتقل منها.';
       logEl.appendChild(line); line.scrollIntoView({ block: 'nearest' });
       var data = null, res = null, stt = function (t) { var e = line.querySelector('.st'); if (e) e.textContent = t; };
-      tapi('moeMarksGet', term, exam, it.grade, it.section, it.subj).then(function (dt) { data = dt; return ready || (ready = load()); })
-        .then(function () { return openItem(term, exam, it); })
+      tapi('moeMarksGet', T, E, it.grade, it.section, it.subj).then(function (dt) { data = dt; return ready || (ready = load()); })
+        .then(function () { return openItem(T, E, it); })
         .then(function (d) {
           if (bodyText(d).indexOf(NOWIN) > -1) throw new Error('البوابة التعليمية: «لا يوجد فترة سماحية» لإدخال الدرجات.');
           res = fill(d, data, false);
@@ -435,13 +466,13 @@
           var msgs = (window.__hmMkAlerts || []).join(' | '), okMsg = SAVED_RE.test(bodyText(d2)) || SAVED_RE.test(msgs);
           // التحقق: إعادة فتح الكشف والتأكد أن الدرجات محفوظة فعلًا
           stt('جارٍ التحقق من الحفظ…');
-          return openItem(term, exam, it).then(function (d3) {
+          return openItem(T, E, it).then(function (d3) {
             var chk = fill(d3, data, true);
             if (chk.wrong.length) throw new Error('لم تُحفظ درجات ' + ar(chk.wrong.length) + ' طالب في البوابة التعليمية؛ تحقق يدويًا.' + (msgs ? ' رسالة الصفحة: ' + msgs : ''));
             return okMsg;
           });
         })
-        .then(function () { return tapi('moeMarkMoved', term, exam, it.grade, it.section, it.subj); })
+        .then(function () { return tapi('moeMarkMoved', T, E, it.grade, it.section, it.subj); })
         .then(function () {
           line.innerHTML = L + '<span class="ok">✔ حُفظت</span> — ' + ar(res.filled + res.same) + ' طالب' + report(res, true);
           rep.push(true);
@@ -449,7 +480,7 @@
         .catch(function (e) {
           line.innerHTML = L + '<span class="er">✖ ' + esc(e.message) + '</span>';
           rep.push(false); ready = null;                                // تُحمَّل الصفحة من جديد للشعبة التالية
-          if (!sget(TOK)) { i = items.length; }
+          if (!sget(TOK) || String(e.message).indexOf(NOWIN) > -1) { i = items.length; }   // فترة الإدخال مغلقة: لا داعي لتكرار الخطأ لكل كشف
         })
         .then(nextItem);
     }
@@ -474,4 +505,5 @@
   })();
   // بعد الحفظ اليدوي تُحمَّل الصفحة من جديد: تُفتح النافذة تلقائيًا للتحقق
   if (sget(PEND) && sget(TOK)) open();
+  else if (document.getElementById('btnShow') || document.getElementById('SchoolFilterCtrl1_ddlGrades')) open();   // صفحة إدخال الدرجات: تظهر النافذة مباشرة
 })();
