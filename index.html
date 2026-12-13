@@ -908,7 +908,7 @@ window.addEventListener('popstate',()=>{
   const now=curView();
   if(now&&now!=='homeView'&&now!=='loginView'){ try{ history.pushState({bm:1},''); NAV_GUARD=true; }catch(e){} }
 });
-function logoutLocal(){ S.marksAll=false; store('absMkAll',null); MK.list=null; MK.cur=null; $('mkList').innerHTML=''; S.notify=false; store('absNotify',null); if($('ntWrap')) $('ntWrap').innerHTML=''; S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
+function logoutLocal(){ S.marksAll=false; store('absMkAll',null); mkCClear(); MK.list=null; MK.cur=null; $('mkList').innerHTML=''; S.notify=false; store('absNotify',null); if($('ntWrap')) $('ntWrap').innerHTML=''; S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
 // «رجوع للخلف» في رصد الغياب: من قائمة الطلاب يعود لاختيار الصف والشعبة، ومن الاختيار يعود للرئيسية
 $('recBack').onclick=()=>{
   if($('listWrap').innerHTML.trim()){
@@ -1003,6 +1003,7 @@ function prefetch(){
     if(!S.token) return;
     try{ if(!TT) await ttLoad(); }catch(e){}
     try{ if(!ROSTER) await rosterLoad(); }catch(e){}
+    try{ if(mkAllowed()&&!S.viewAs) mkPrefetch(); }catch(e){}
   },4000);
 }
 $('goRecord').onclick=()=>show('recordView');
@@ -1486,7 +1487,7 @@ function muscatNow(){ return new Date(Date.now()+240*60000); }   // وقت مس�
  لا يُحفظ إلا إذا رُصدت درجة كل الطلاب (أو «غ» للغائب). ما يُكتب قبل الحفظ يبقى مسودة في الجهاز (absMk|المفتاح).
  بعد نقل الدرجات إلى البوابة التعليمية (moe-marks.js) تُقفل ولا تُعدَّل. */
 const MK_TERMS={'1':'الفصل الدراسي الأول','2':'الفصل الدراسي الثاني'}, MK_EXAMS={cont:'التقويم المستمر',final:'امتحان نهاية الفصل الدراسي'};
-var MK={term:'',exam:'',grade:'',section:'',list:null,cur:null,seq:0};
+var MK={term:'',exam:'',grade:'',section:'',list:null,cur:null,seq:0,oseq:0,toldDraft:false};
 const mkKey=c=>[MK.term,MK.exam,c.grade,c.section,c.subj].join('|');
 // المواد الخمس (التقويم المستمر فقط من ١٠٠): لا «غ» فيها، ولكل طالب درجة
 const MK_NOABS=['الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية','تقنية المعلومات','المهارات الحياتية'];
@@ -1498,6 +1499,13 @@ var MK_OPEN=['14817022'];
 function mkMyCivil(){ if(!S.viewAs) return S.civil||''; try{ return (JSON.parse(lget('absProfile')||'{}').civil)||''; }catch(e){ return ''; } }
 function mkAllowed(){ return !MK_OPEN||S.marksAll===true||MK_OPEN.indexOf(String(mkMyCivil()))>-1; }
 function mkGate(){ const ok=mkAllowed(); $('mkSoon').classList.toggle('hidden',ok); $('goMarks').classList.toggle('locked',!ok); }
+// جلب قائمة رصد الدرجات مسبقًا في الخلفية (بعد تحميل الجدول والقوائم) فيُفتح القسم فورًا
+async function mkPrefetch(){
+  let t='',x=''; try{ t=sessionStorage.getItem('absMkTerm')||''; x=sessionStorage.getItem('absMkExam')||''; }catch(e){}
+  t=t||mkDefTerm(); x=x||'cont';
+  if(mkCGet('L|'+t+'|'+x)) return;
+  try{ const r=await call('getMarksClasses',S.token,t,x); mkCPut('L|'+t+'|'+x,r||[]); }catch(e){}
+}
 $('goMarks').onclick=()=>{
   if(!mkAllowed()){ toast('قسم رصد الدرجات قريبًا.'); return; }
   if(!MK.term){ let t='',x=''; try{ t=sessionStorage.getItem('absMkTerm')||''; x=sessionStorage.getItem('absMkExam')||''; }catch(e){}
@@ -1505,12 +1513,20 @@ $('goMarks').onclick=()=>{
   show('marksView'); mkLoad();
 };
 $('mkTerm').onchange=$('mkExam').onchange=()=>{ store('absMkTerm',$('mkTerm').value); store('absMkExam',$('mkExam').value); mkLoad(); };
-async function mkLoad(){
+/* السرعة: آخر قائمة وآخر درجات لكل شعبة تُحفظ في الجهاز (للجلسة الحالية فقط) فتظهر فورًا،
+ ثم تُجلب الأحدث من الخادم في الخلفية وتُحدَّث الشاشة إن تغيّر شيء. */
+function mkCGet(k){ try{ const d=JSON.parse(sessionStorage.getItem('absMkC|'+k)||'null'); return d&&d.t===S.token?d.v:null; }catch(e){ return null; } }
+function mkCPut(k,v){ try{ sessionStorage.setItem('absMkC|'+k,JSON.stringify({t:S.token,v:v})); }catch(e){} }
+function mkCClear(){ try{ Object.keys(sessionStorage).forEach(k=>{ if(k.indexOf('absMkC|')===0) sessionStorage.removeItem(k); }); }catch(e){} }
+async function mkLoad(quiet){
   const w=$('mkList'), seq=++MK.seq;
-  MK.term=$('mkTerm').value; MK.exam=$('mkExam').value; MK.list=null;
-  w.innerHTML='<div class="empty">جارٍ التحميل…</div>';
-  try{ const r=await call('getMarksClasses',S.token,MK.term,MK.exam); if(seq!==MK.seq) return; MK.list=r||[]; mkRender(); }
-  catch(e){ if(seq!==MK.seq) return; w.innerHTML='<div class="empty">'+esc(msg(e))+'<br><button class="ib" id="mkRetry" style="margin-top:10px">إعادة المحاولة</button></div>'; $('mkRetry').onclick=mkLoad; handleErr(e); }
+  MK.term=$('mkTerm').value; MK.exam=$('mkExam').value;
+  const ck='L|'+MK.term+'|'+MK.exam, old=mkCGet(ck);
+  if(old){ MK.list=old; mkRender(); } else if(!quiet){ MK.list=null; w.innerHTML='<div class="empty">جارٍ التحميل…</div>'; }
+  try{ const r=await call('getMarksClasses',S.token,MK.term,MK.exam); if(seq!==MK.seq) return;
+    const n=r||[]; mkCPut(ck,n);
+    if(!old||JSON.stringify(old)!==JSON.stringify(n)){ MK.list=n; if(!$('marksView').classList.contains('hidden')) mkRender(); } }
+  catch(e){ if(seq!==MK.seq||old) return; if(quiet) return; w.innerHTML='<div class="empty">'+esc(msg(e))+'<br><button class="ib" id="mkRetry" style="margin-top:10px">إعادة المحاولة</button></div>'; $('mkRetry').onclick=()=>mkLoad(); handleErr(e); }
 }
 function mkRender(){
   const w=$('mkList'), All=MK.list; if(!All) return;
@@ -1545,10 +1561,26 @@ async function mkOpen(c){
   $('mkHead').innerHTML='<h3>'+esc(c.subj)+'</h3><span>'+esc(c.grade)+' / '+ar(c.section)+'</span>';
   $('mkSub').textContent=MK_EXAMS[MK.exam]+' · '+MK_TERMS[MK.term]+' · الدرجة العظمى '+ar(c.max);
   $('mkBar').classList.add('hidden'); $('mkWrap').innerHTML='<div class="empty">جارٍ التحميل…</div>';
-  const key=mkKey(c);
+  const key=mkKey(c), ck='M|'+key, old=mkCGet(ck), seq=++MK.oseq;
+  MK.toldDraft=false;
+  if(old) mkShow(c,key,old,true);
   try{
     const r=await call('getMarks',S.token,MK.term,MK.exam,c.grade,c.section,c.subj);
-    if($('marksEntryView').classList.contains('hidden')) return;
+    if(seq!==MK.oseq||$('marksEntryView').classList.contains('hidden')) return;
+    mkCPut(ck,r);
+    if(old&&JSON.stringify(old)===JSON.stringify(r)) return;
+    if(old&&MK.cur&&MK.cur.key===key&&mkDirty()){
+      // المعلم بدأ الإدخال من النسخة المحفوظة في الجهاز: تُحدَّث القيم الأصلية والقفل دون مسح ما أدخله
+      const cur=MK.cur; cur.moved=r.moved===true; cur.saved=r.saved;
+      cur.students.forEach(s=>{ const v=r.marks&&r.marks[s.id]; cur.init[s.id]=v===undefined||v===null?'':String(v); });
+      if(cur.moved) mkEntry();
+      return;
+    }
+    mkShow(c,key,r,false);
+  }catch(e){ if(seq!==MK.oseq||old) return; $('mkWrap').innerHTML='<div class="empty">'+esc(msg(e))+'</div>'; handleErr(e); }
+}
+function mkShow(c,key,r,fromCache){
+  {
     const cur={grade:c.grade,section:c.section,subj:c.subj,key:key,max:r.max,students:r.students||[],moved:r.moved===true,saved:r.saved,init:{},val:{},
       noAbs:r.absent===false||MK_NOABS.indexOf(c.subj)>-1};
     cur.students.forEach(s=>{ const v=r.marks&&r.marks[s.id]; cur.init[s.id]=v===undefined||v===null?'':String(v); cur.val[s.id]=cur.init[s.id]; });
@@ -1556,9 +1588,12 @@ async function mkOpen(c){
     if(!cur.moved&&!S.viewAs){ try{ const d=JSON.parse(lget('absMk|'+key)||'null');
       if(d) cur.students.forEach(s=>{ if(typeof d[s.id]==='string'&&d[s.id]!==cur.val[s.id]&&!(cur.noAbs&&d[s.id]==='غ')){ cur.val[s.id]=d[s.id]; restored=true; } }); }catch(e){} }
     if(cur.moved) lset('absMk|'+key,null);
+    const y=window.scrollY, foc=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.mkr');
     MK.cur=cur; mkEntry();
-    if(restored) toast('استُعيدت درجات أدخلتها في هذا الجهاز ولم تحفظها بعد.');
-  }catch(e){ $('mkWrap').innerHTML='<div class="empty">'+esc(msg(e))+'</div>'; handleErr(e); }
+    if(!fromCache&&foc){ window.scrollTo(0,y); const x=$('mkWrap').querySelector('.mkr[data-id="'+CSS.escape(foc.dataset.id)+'"] .mkin'); if(x&&!x.disabled) x.focus({preventScroll:true}); }
+    if(restored&&(fromCache||!MK.toldDraft)) toast('استُعيدت درجات أدخلتها في هذا الجهاز ولم تحفظها بعد.');
+    MK.toldDraft=restored&&fromCache;
+  }
 }
 const mkRO=()=>!MK.cur||MK.cur.moved||!!S.viewAs;
 const mkDirty=()=>!!MK.cur&&MK.cur.students.some(s=>MK.cur.val[s.id]!==MK.cur.init[s.id]);
@@ -1612,6 +1647,8 @@ $('mkSave').onclick=async()=>{
     const r=await call('saveMarks',S.token,{term:MK.term,exam:MK.exam,grade:c.grade,section:c.section,subj:c.subj,marks:c.val});
     c.students.forEach(s=>{ c.init[s.id]=c.val[s.id]; }); lset('absMk|'+c.key,null);
     const it=(MK.list||[]).find(x=>mkKey(x)===c.key); if(it) it.saved=r.saved;
+    if(MK.list) mkCPut('L|'+MK.term+'|'+MK.exam,MK.list);
+    const mc=mkCGet('M|'+c.key); if(mc){ mc.marks=Object.assign({},c.val); mc.saved=r.saved; mkCPut('M|'+c.key,mc); }
     toast('تم حفظ درجات '+ar(r.count)+' طالبًا.');
     show('marksView'); mkRender();
   }catch(e){ handleErr(e); }
