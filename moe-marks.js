@@ -45,10 +45,10 @@
     '#hmMk .s{border:1px solid #e5d9c3;border-radius:10px;padding:7px 10px;margin:6px 0;background:#fbf7ef}' +
     '#hmMk .ok{color:#1d7a3a}#hmMk .er{color:#b3261e}#hmMk .mu{color:#777;font-size:13px}#hmMk .two{display:flex;gap:10px}#hmMk .two>div{flex:1}' +
     '#hmMk ul{margin:4px 0 0;padding-right:18px}#hmMk label.c{display:flex;gap:8px;align-items:flex-start;margin:5px 0;font-size:14px;cursor:pointer}#hmMk label.c input{margin-top:5px}' +
-    '#hmMkFab{position:fixed;z-index:2147482999;bottom:18px;left:18px;background:#7a1c22;color:#fff;border:0;border-radius:999px;padding:12px 20px;' +
-    'font:bold 16px Tahoma,Arial,sans-serif;box-shadow:0 8px 24px rgba(122,28,34,.4);cursor:pointer;direction:rtl}';
+    '#hmMkFab{position:fixed;z-index:2147482999;bottom:16px;left:16px;width:42px;height:42px;padding:0;background:#7a1c22;color:#fff;border:0;border-radius:50%;' +
+    'font:20px/42px Tahoma,Arial,sans-serif;text-align:center;box-shadow:0 4px 12px rgba(122,28,34,.4);cursor:pointer}#hmMkFab:hover{transform:scale(1.1)}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
-  var fab = document.createElement('button'); fab.id = 'hmMkFab'; fab.type = 'button'; fab.textContent = '📝 رصد الدرجات من بوابة المعلم';
+  var fab = document.createElement('button'); fab.id = 'hmMkFab'; fab.type = 'button'; fab.textContent = '📝'; fab.title = 'رصد الدرجات من بوابة المعلم';
   document.body.appendChild(fab);
   var box = document.createElement('div'); box.id = 'hmMk'; box.style.display = 'none';
   box.innerHTML = '<div class="hd"><span>رصد الدرجات: بوابة المعلم ← البوابة التعليمية</span><button type="button" title="إغلاق">×</button></div><div class="bd" id="hmMkBd"></div>';
@@ -494,16 +494,7 @@
     nextItem();
   }
 
-  // أيقونة داخل الصفحة بجوار زر «عرض»: تعبئة الشعبة الظاهرة مباشرة
-  (function inline() {
-    var show = document.getElementById('btnShow'); if (!show || $('hmMkInline')) return;
-    var b = document.createElement('button'); b.type = 'button'; b.id = 'hmMkInline';
-    b.textContent = '📝 تعبئة الدرجات من بوابة المعلم';
-    b.style.cssText = 'margin:0 12px;vertical-align:middle;background:#7a1c22;color:#fff;border:0;border-radius:8px;padding:5px 14px;font:bold 14px Tahoma,Arial,sans-serif;cursor:pointer';
-    b.onclick = function (e) { e.preventDefault(); open(); if (sget(TOK) && !busy && !sget(PEND)) fillHere(); };
-    show.parentNode.insertBefore(b, show.nextSibling);
-  })();
   // بعد الحفظ اليدوي تُحمَّل الصفحة من جديد: تُفتح النافذة تلقائيًا للتحقق
+  // غير ذلك لا تُفتح النافذة إلا بضغط الأيقونة
   if (sget(PEND) && sget(TOK)) open();
-  else if (document.getElementById('btnShow') || document.getElementById('SchoolFilterCtrl1_ddlGrades')) open();   // صفحة إدخال الدرجات: تظهر النافذة مباشرة
 })();
