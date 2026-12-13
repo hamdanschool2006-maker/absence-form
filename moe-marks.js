@@ -60,10 +60,23 @@
   window.__hmMarks = { show: open };
 
   /* ---------- الاتصال ببوابة المعلم ---------- */
-  function api(action, args) {
+  // انقطاع الشبكة أو رد غير مفهوم (مثل لحظة نشر نسخة جديدة من الخادم): إعادة المحاولة مرتين
+  function api(action, args, tries) {
+    tries = tries === undefined ? 2 : tries;
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: action, args: args }) })
-      .then(function (r) { return r.text(); })
-      .then(function (t) { var j; try { j = JSON.parse(t); } catch (e) { throw new Error('رد غير متوقع من بوابة المعلم.'); } if (!j.ok) throw new Error(j.error || 'خطأ'); return j.data; });
+      .then(function (r) { return r.text(); }, function () { var e = new Error('تعذّر الاتصال ببوابة المعلم. تحقق من الإنترنت ثم أعد المحاولة.'); e.net = 1; throw e; })
+      .then(function (t) { var j; try { j = JSON.parse(t); } catch (e) { var x = new Error('رد غير متوقع من بوابة المعلم. أعد المحاولة بعد قليل.'); x.net = 1; throw x; } if (!j.ok) { var er = new Error(j.error || 'خطأ'); if (j.retry) er.net = 1; throw er; } return j.data; })
+      .catch(function (e) {
+        if (!e.net || tries <= 0) throw e;
+        return new Promise(function (ok) { setTimeout(ok, 1500 * (3 - tries)); }).then(function () { return api(action, args, tries - 1); });
+      });
+  }
+  // تشغيل الطلبات بحد أقصى n في الوقت نفسه
+  function limit(jobs, n, fn) {
+    var out = new Array(jobs.length), i = 0;
+    function next() { if (i >= jobs.length) return Promise.resolve(); var k = i++; return fn(jobs[k]).then(function (r) { out[k] = r; return next(); }); }
+    var w = []; for (var c = 0; c < Math.min(n, jobs.length); c++) w.push(next());
+    return Promise.all(w).then(function () { return out; });
   }
   function tapi(action) {
     var args = [sget(TOK)].concat([].slice.call(arguments, 1));
@@ -254,9 +267,9 @@
     var jobs = [];
     GRADES.forEach(function (g) { ['cont', 'final'].forEach(function (e) { jobs.push({ g: g, e: e }); }); });
     var seq = (pending.seq = (pending.seq || 0) + 1);
-    Promise.all(jobs.map(function (j) {
+    limit(jobs, 3, function (j) {
       return tapi('moeMarks', term, j.e, j.g).then(function (L) { return (L || []).map(function (x) { x.exam = j.e; x.term = term; return x; }); });
-    })).then(function (lists) {
+    }).then(function (lists) {
       if (seq !== pending.seq || !$('hmMkSum')) return;
       var all = [].concat.apply([], lists), todo = all.filter(function (x) { return x.saved && !x.moved; });
       var moved = all.filter(function (x) { return x.moved; }).length, notYet = all.filter(function (x) { return !x.saved; }).length;
@@ -270,7 +283,7 @@
         if (!confirm('سيُدخَل ' + ar(todo.length) + ' كشفًا ويُحفظ في البوابة التعليمية واحدًا بعد الآخر. لا تغلق الصفحة حتى ينتهي. هل تبدأ؟')) return;
         run(term, null, todo);
       };
-    }).catch(function (e) { if (seq === pending.seq && $('hmMkSum') && sget(TOK)) $('hmMkSum').innerHTML = '<span class="er">' + esc(e.message) + '</span>'; });
+    }).catch(function (e) { if (seq === pending.seq && $('hmMkSum') && sget(TOK)) { $('hmMkSum').innerHTML = '<span class="er">' + esc(e.message) + '</span> <a href="#" id="hmMkRetry">إعادة المحاولة</a>'; $('hmMkRetry').onclick = function (ev) { ev.preventDefault(); $('hmMkSum').innerHTML = '<span class="mu">جارٍ التحميل…</span>'; pending(term); }; } });
   }
 
   /* ---------- تعبئة الصفحة الظاهرة (يدوي) ---------- */
