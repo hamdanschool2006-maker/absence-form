@@ -1504,7 +1504,7 @@ const mkBad=(v,max,noAbs)=>v!==''&&(v==='غ'?!!noAbs:(!/^\d{1,3}$/.test(v)||+v>m
 function mkDefTerm(){ const m=muscatNow().getUTCMonth(); return (m>=7||m===0)?'1':'2'; }   // أغسطس–يناير: الفصل الأول
 /* قسم رصد الدرجات مقفل مؤقتًا («قريبًا») إلا للمشرفين («المشرفين» = نعم، ويصل من الخادم marksAll)
  ولمن في MK_OPEN (بالرقم المدني لصاحب الحساب نفسه، حتى في «عرض صفحة معلم»). لفتحه للجميع: اجعل MK_OPEN = null */
-var MK_OPEN=null;   // مفتوح للجميع الآن. للقفل مجددًا: ['14817022']
+var MK_OPEN=['14817022'];   // مقفل «قريبًا» على المعلمين. لفتحه للجميع: null
 function mkMyCivil(){ if(!S.viewAs) return S.civil||''; try{ return (JSON.parse(lget('absProfile')||'{}').civil)||''; }catch(e){ return ''; } }
 function mkAllowed(){ return !MK_OPEN||S.marksAll===true||MK_OPEN.indexOf(String(mkMyCivil()))>-1; }
 function mkGate(){ const ok=mkAllowed(); $('mkSoon').classList.toggle('hidden',ok); $('goMarks').classList.toggle('locked',!ok); }
