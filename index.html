@@ -237,8 +237,6 @@ input[type=date].ctl::-webkit-date-and-time-value{text-align:right}
 .mkr{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:18px;padding:9px 12px;margin-bottom:8px;border:2px solid transparent}
 .mkr>small{color:var(--muted);min-width:22px;text-align:center;flex:none}
 .mkr .nm{flex:1;min-width:0;font-weight:500;font-size:16px;line-height:1.45}
-.mkr.over{border-color:var(--maroon);animation:mkShake .35s}
-@keyframes mkShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .mkin{width:66px;flex:none;text-align:center;font-size:20px;font-weight:700;background:#fff;border:2px solid var(--border);border-radius:14px;padding:7px 4px;direction:ltr;min-height:46px}
 .mkin:disabled{opacity:.65}
 .mkin::placeholder{color:var(--maroon);font-size:14px;font-weight:500;opacity:1}
@@ -1618,9 +1616,7 @@ function mkEntry(){
     const sync=()=>{ const v=c.val[id], a=v==='غ';
       if(ab){ ab.setAttribute('aria-pressed',a); ab.disabled=ro; } if(inp.value!==(a?'':v)) inp.value=a?'':v; inp.placeholder=a?'غائب':'';
       inp.disabled=ro||(a&&!c.noAbs); row.classList.toggle('bad',mkBad(v,c.max,c.noAbs)); };
-    inp.oninput=()=>{ let v=inp.value.replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/\D/g,'').slice(0,3);
-      // لا يُقبل رقم أكبر من الدرجة العظمى: تبقى الدرجة السابقة وتظهر رسالة
-      if(v!==''&&+v>c.max){ const p=c.val[id]==='غ'?'':c.val[id]; inp.value=p; v=p; mkOver(row,c.max); }
+    inp.oninput=()=>{ const v=inp.value.replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/\D/g,'').slice(0,3);
       c.val[id]=v; row.classList.remove('miss'); sync(); mkDraft(); mkCount(); };
     inp.onkeydown=e=>{ if(e.key!=='Enter') return; e.preventDefault();
       const n=rows.slice(i+1).map(r=>r.querySelector('.mkin')).find(x=>!x.disabled); if(n) n.focus(); else inp.blur(); };
@@ -1629,11 +1625,6 @@ function mkEntry(){
   });
   $('mkBar').classList.toggle('hidden',ro||!c.students.length);
   mkCount();
-}
-function mkOver(row,max){
-  row.classList.remove('over'); void row.offsetWidth; row.classList.add('over');
-  clearTimeout(MK.overT); MK.overT=setTimeout(()=>row.classList.remove('over'),900);
-  toast('لا يمكن إدخال درجة أكبر من الدرجة العظمى ('+ar(max)+').',true);
 }
 function mkCount(){
   const c=MK.cur; if(!c) return;
