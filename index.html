@@ -589,8 +589,8 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
     <div id="mkList" style="margin-top:22px"></div>
     <div class="card hidden" id="mkRep" style="margin-top:22px">
       <div class="grp" style="margin-top:0">📑 سجلات الدرجات</div>
-      <div class="who" style="margin:0 2px 12px">ملف Excel يُحفظ في جهازك بدرجات التقويم المستمر والامتحان معًا (المواد الخمس: التقويم فقط) — <span id="mkRepTerm"></span></div>
-      <div class="two">
+      <div class="field"><label for="mkRepT">الفصل الدراسي</label><select class="ctl" id="mkRepT"><option value="1">الفصل الأول</option><option value="2">الفصل الثاني</option></select></div>
+      <div class="two" style="margin-top:12px">
         <div class="field"><label for="mkRepG">الصف</label><select class="ctl" id="mkRepG"></select></div>
         <div class="field"><label for="mkRepS">الشعبة</label><select class="ctl" id="mkRepS"></select></div>
       </div>
@@ -1584,7 +1584,7 @@ function mkRender(){
 function mkRepFill(){
   const L=MK.list||[], box=$('mkRep');
   box.classList.toggle('hidden',!L.length); if(!L.length) return;
-  $('mkRepTerm').textContent=$('mkTerm').value==='2'?'الفصل الدراسي الثاني':'الفصل الدراسي الأول';
+  if(!$('mkRepT').dataset.set){ $('mkRepT').value=$('mkTerm').value||mkDefTerm(); $('mkRepT').dataset.set='1'; }
   const gs=[...new Set(L.map(c=>c.grade))], g=$('mkRepG');
   if(g.dataset.k!==gs.join('|')){ g.innerHTML=gs.map(x=>'<option>'+esc(x)+'</option>').join(''); g.dataset.k=gs.join('|'); if(MK.grade&&gs.indexOf(MK.grade)>-1) g.value=MK.grade; }
   const ss=[...new Set(L.filter(c=>c.grade===g.value).map(c=>String(c.section)))].sort((a,b)=>(+a)-(+b)), sk=g.value+'|'+ss.join('|'), se=$('mkRepS');
@@ -1593,7 +1593,7 @@ function mkRepFill(){
 $('mkRepG').onchange=mkRepFill;
 const MK_GNUM={'السابع':7,'الثامن':8,'التاسع':9,'العاشر':10};
 $('mkRepGo').onclick=async()=>{
-  const b=$('mkRepGo'), g=$('mkRepG').value, sec=$('mkRepS').value, term=$('mkTerm').value;
+  const b=$('mkRepGo'), g=$('mkRepG').value, sec=$('mkRepS').value, term=$('mkRepT').value;
   if(!g) return;
   b.disabled=true; const t0=b.textContent; b.textContent='جارٍ تجهيز الملف…';
   try{
