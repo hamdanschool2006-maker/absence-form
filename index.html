@@ -908,7 +908,7 @@ window.addEventListener('popstate',()=>{
   const now=curView();
   if(now&&now!=='homeView'&&now!=='loginView'){ try{ history.pushState({bm:1},''); NAV_GUARD=true; }catch(e){} }
 });
-function logoutLocal(){ S.marksAll=false; store('absMkAll',null); mkCClear(); MK.list=null; MK.cur=null; $('mkList').innerHTML=''; S.notify=false; store('absNotify',null); if($('ntWrap')) $('ntWrap').innerHTML=''; S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
+function logoutLocal(){ try{ localStorage.removeItem('absMkOnlyCont'); }catch(e){} S.marksAll=false; store('absMkAll',null); mkCClear(); MK.list=null; MK.cur=null; $('mkList').innerHTML=''; S.notify=false; store('absNotify',null); if($('ntWrap')) $('ntWrap').innerHTML=''; S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
 // «رجوع للخلف» في رصد الغياب: من قائمة الطلاب يعود لاختيار الصف والشعبة، ومن الاختيار يعود للرئيسية
 $('recBack').onclick=()=>{
   if($('listWrap').innerHTML.trim()){
@@ -1506,10 +1506,22 @@ async function mkPrefetch(){
   if(mkCGet('L|'+t+'|'+x)) return;
   try{ const r=await call('getMarksClasses',S.token,t,x); mkCPut('L|'+t+'|'+x,r||[]); }catch(e){}
 }
+/* من ليست له إلا المواد الخمس (لا امتحان نهاية فصل لها): التقويم المستمر فقط، وتُخفى قائمة الاختبار.
+ يُعرف ذلك من قائمة التقويم المستمر (absent:false لكل موادها)، ويُحفظ في الجهاز (absMkOnlyCont) فيُطبَّق فورًا في المرات التالية. */
+const mkOnlyContOf=L=>!!(L&&L.length)&&L.every(c=>c.absent===false||MK_NOABS.indexOf(c.subj)>-1);
+function mkOnlyCont(on){
+  let v=!!on;
+  if(on===undefined){ try{ v=!S.viewAs&&localStorage.getItem('absMkOnlyCont')==='1'; }catch(e){ v=false; } }
+  else if(!S.viewAs){ try{ localStorage.setItem('absMkOnlyCont',on?'1':''); }catch(e){} }
+  $('mkExam').closest('.field').classList.toggle('hidden',v);
+  if(v&&$('mkExam').value!=='cont'){ $('mkExam').value='cont'; store('absMkExam','cont'); }
+  return v;
+}
 $('goMarks').onclick=()=>{
   if(!mkAllowed()){ toast('قسم رصد الدرجات قريبًا.'); return; }
   if(!MK.term){ let t='',x=''; try{ t=sessionStorage.getItem('absMkTerm')||''; x=sessionStorage.getItem('absMkExam')||''; }catch(e){}
     $('mkTerm').value=t||mkDefTerm(); $('mkExam').value=x||'cont'; }
+  mkOnlyCont();
   show('marksView'); mkLoad();
 };
 $('mkTerm').onchange=$('mkExam').onchange=()=>{ store('absMkTerm',$('mkTerm').value); store('absMkExam',$('mkExam').value); mkLoad(); };
@@ -1525,6 +1537,9 @@ async function mkLoad(quiet){
   if(old){ MK.list=old; mkRender(); } else if(!quiet){ MK.list=null; w.innerHTML='<div class="empty">جارٍ التحميل…</div>'; }
   try{ const r=await call('getMarksClasses',S.token,MK.term,MK.exam); if(seq!==MK.seq) return;
     const n=r||[]; mkCPut(ck,n);
+    // لا مواد لها امتحان نهاية الفصل: التحويل إلى التقويم المستمر تلقائيًا
+    if(MK.exam==='final'&&!n.length){ mkOnlyCont(true); mkLoad(); return; }
+    if(MK.exam==='cont'){ const oc=mkOnlyContOf(n); if(oc!==($('mkExam').closest('.field').classList.contains('hidden'))) mkOnlyCont(oc); }
     if(!old||JSON.stringify(old)!==JSON.stringify(n)){ MK.list=n; if(!$('marksView').classList.contains('hidden')) mkRender(); } }
   catch(e){ if(seq!==MK.seq||old) return; if(quiet) return; w.innerHTML='<div class="empty">'+esc(msg(e))+'<br><button class="ib" id="mkRetry" style="margin-top:10px">إعادة المحاولة</button></div>'; $('mkRetry').onclick=()=>mkLoad(); handleErr(e); }
 }
