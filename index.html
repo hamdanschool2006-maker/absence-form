@@ -498,7 +498,7 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
       </button>
       <button class="tile" id="goMarks">
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h7"/><path d="M14 2v6h6v4"/><path d="M8 12h5M8 16h3"/><path d="M19.5 14.5l2 2-5 5H14.5v-2z"/></svg></span>
-        <b>رصد الدرجات <i class="soon hidden" id="mkSoon">قريبًا</i></b><small>درجات طلاب شعبك: التقويم المستمر وامتحان نهاية الفصل</small>
+        <b>رصد الدرجات <i class="soon hidden" id="mkSoon">قريبًا</i></b><small>رصد درجات التقويم المستمر وامتحان نهاية الفصل</small>
       </button>
       <button class="tile" id="goTT">
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M9 9v12M3 15h18"/></svg></span>
@@ -1495,7 +1495,7 @@ const mkBad=(v,max,noAbs)=>v!==''&&(v==='غ'?!!noAbs:(!/^\d{1,3}$/.test(v)||+v>m
 function mkDefTerm(){ const m=muscatNow().getUTCMonth(); return (m>=7||m===0)?'1':'2'; }   // أغسطس–يناير: الفصل الأول
 /* قسم رصد الدرجات مقفل مؤقتًا («قريبًا») إلا للمشرفين («المشرفين» = نعم، ويصل من الخادم marksAll)
  ولمن في MK_OPEN (بالرقم المدني لصاحب الحساب نفسه، حتى في «عرض صفحة معلم»). لفتحه للجميع: اجعل MK_OPEN = null */
-var MK_OPEN=['14817022'];
+var MK_OPEN=null;   // مفتوح للجميع الآن. للقفل مجددًا: ['14817022']
 function mkMyCivil(){ if(!S.viewAs) return S.civil||''; try{ return (JSON.parse(lget('absProfile')||'{}').civil)||''; }catch(e){ return ''; } }
 function mkAllowed(){ return !MK_OPEN||S.marksAll===true||MK_OPEN.indexOf(String(mkMyCivil()))>-1; }
 function mkGate(){ const ok=mkAllowed(); $('mkSoon').classList.toggle('hidden',ok); $('goMarks').classList.toggle('locked',!ok); }
@@ -1537,7 +1537,7 @@ function mkRender(){
     if(gs.indexOf(MK.grade)<0) MK.grade=gs[0]; gsel.value=MK.grade;
     const ss=[...new Set(All.filter(c=>c.grade===MK.grade).map(c=>String(c.section)))].sort((a,b)=>(+a)-(+b)||a.localeCompare(b));
     const sk=MK.grade+'|'+ss.join('|');
-    if(ssel.dataset.k!==sk){ ssel.innerHTML=ss.map(x=>'<option value="'+esc(x)+'">'+esc(MK.grade)+' / '+ar(x)+'</option>').join(''); ssel.dataset.k=sk; }
+    if(ssel.dataset.k!==sk){ ssel.innerHTML=ss.map(x=>'<option value="'+esc(x)+'">'+ar(x)+'</option>').join(''); ssel.dataset.k=sk; }
     if(ss.indexOf(MK.section)<0) MK.section=ss[0]||''; ssel.value=MK.section; }
   const L=many?All.filter(c=>c.grade===MK.grade&&String(c.section)===MK.section):All;
   if(!L.length){ w.innerHTML='<div class="empty">'+(MK.exam==='final'?'لا توجد لك في الجدول المدرسي مواد لها امتحان نهاية الفصل.':'لا توجد لك شعب في الجدول المدرسي. راجع الإدارة.')+'</div>'; return; }
