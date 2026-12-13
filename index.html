@@ -582,7 +582,10 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
         <div class="field"><label for="mkExam">الاختبار</label><select class="ctl" id="mkExam"><option value="cont">التقويم المستمر</option><option value="final">امتحان نهاية الفصل</option></select></div>
       </div>
     </div>
-    <div class="field hidden" id="mkGWrap" style="margin-top:22px"><label for="mkGrade">الصف</label><select class="ctl" id="mkGrade"></select></div>
+    <div class="two hidden" id="mkGWrap" style="margin-top:22px">
+      <div class="field"><label for="mkGrade">الصف</label><select class="ctl" id="mkGrade"></select></div>
+      <div class="field"><label for="mkSec">الشعبة</label><select class="ctl" id="mkSec"></select></div>
+    </div>
     <div id="mkList" style="margin-top:22px"></div>
     <button class="back" data-home>› رجوع للخلف</button>
   </section>
@@ -1483,7 +1486,7 @@ function muscatNow(){ return new Date(Date.now()+240*60000); }   // وقت مس�
  لا يُحفظ إلا إذا رُصدت درجة كل الطلاب (أو «غ» للغائب). ما يُكتب قبل الحفظ يبقى مسودة في الجهاز (absMk|المفتاح).
  بعد نقل الدرجات إلى البوابة التعليمية (moe-marks.js) تُقفل ولا تُعدَّل. */
 const MK_TERMS={'1':'الفصل الدراسي الأول','2':'الفصل الدراسي الثاني'}, MK_EXAMS={cont:'التقويم المستمر',final:'امتحان نهاية الفصل الدراسي'};
-var MK={term:'',exam:'',grade:'',list:null,cur:null,seq:0};
+var MK={term:'',exam:'',grade:'',section:'',list:null,cur:null,seq:0};
 const mkKey=c=>[MK.term,MK.exam,c.grade,c.section,c.subj].join('|');
 // المواد الخمس (التقويم المستمر فقط من ١٠٠): لا «غ» فيها، ولكل طالب درجة
 const MK_NOABS=['الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية','تقنية المعلومات','المهارات الحياتية'];
@@ -1511,12 +1514,16 @@ async function mkLoad(){
 }
 function mkRender(){
   const w=$('mkList'), All=MK.list; if(!All) return;
-  // عند كثرة الصفوف (صلاحية رصد كل الشعب): قائمة لاختيار الصف
-  const gs=[...new Set(All.map(c=>c.grade))], gw=$('mkGWrap'), gsel=$('mkGrade'), many=gs.length>1&&All.length>20;
+  // عند كثرة الشعب (صلاحية رصد كل الشعب): اختيار الصف ثم الشعبة، ثم تظهر مواد تلك الشعبة
+  const gs=[...new Set(All.map(c=>c.grade))], gw=$('mkGWrap'), gsel=$('mkGrade'), ssel=$('mkSec'), many=gs.length>1&&All.length>20;
   gw.classList.toggle('hidden',!many);
   if(many){ if(gsel.dataset.k!==gs.join('|')){ gsel.innerHTML=gs.map(g=>'<option>'+esc(g)+'</option>').join(''); gsel.dataset.k=gs.join('|'); }
-    if(gs.indexOf(MK.grade)<0) MK.grade=gs[0]; gsel.value=MK.grade; }
-  const L=many?All.filter(c=>c.grade===MK.grade):All;
+    if(gs.indexOf(MK.grade)<0) MK.grade=gs[0]; gsel.value=MK.grade;
+    const ss=[...new Set(All.filter(c=>c.grade===MK.grade).map(c=>String(c.section)))].sort((a,b)=>(+a)-(+b)||a.localeCompare(b));
+    const sk=MK.grade+'|'+ss.join('|');
+    if(ssel.dataset.k!==sk){ ssel.innerHTML=ss.map(x=>'<option value="'+esc(x)+'">'+esc(MK.grade)+' / '+ar(x)+'</option>').join(''); ssel.dataset.k=sk; }
+    if(ss.indexOf(MK.section)<0) MK.section=ss[0]||''; ssel.value=MK.section; }
+  const L=many?All.filter(c=>c.grade===MK.grade&&String(c.section)===MK.section):All;
   if(!L.length){ w.innerHTML='<div class="empty">'+(MK.exam==='final'?'لا توجد لك في الجدول المدرسي مواد لها امتحان نهاية الفصل.':'لا توجد لك شعب في الجدول المدرسي. راجع الإدارة.')+'</div>'; return; }
   let h='<div class="sumbar" style="margin:0 0 6px">رُصدت '+ar(L.filter(c=>c.saved).length)+' من '+ar(L.length)+'</div>', g='';
   L.forEach(c=>{
@@ -1531,7 +1538,8 @@ function mkRender(){
   w.innerHTML=h;
   w.querySelectorAll('.mkc').forEach(b=>b.onclick=()=>mkOpen(All[+b.dataset.i]));
 }
-$('mkGrade').onchange=()=>{ MK.grade=$('mkGrade').value; mkRender(); };
+$('mkGrade').onchange=()=>{ MK.grade=$('mkGrade').value; MK.section=''; mkRender(); };
+$('mkSec').onchange=()=>{ MK.section=$('mkSec').value; mkRender(); };
 async function mkOpen(c){
   MK.cur=null; show('marksEntryView');
   $('mkHead').innerHTML='<h3>'+esc(c.subj)+'</h3><span>'+esc(c.grade)+' / '+ar(c.section)+'</span>';
