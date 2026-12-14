@@ -1700,7 +1700,7 @@ async function mkOpen(c){
 function mkShow(c,key,r,fromCache){
   {
     const cur={grade:c.grade,section:c.section,subj:c.subj,key:key,max:r.max,students:r.students||[],moved:r.moved===true,saved:r.saved,init:{},val:{},
-      noAbs:r.absent===false||MK_NOABS.indexOf(c.subj)>-1};
+      noAbs:r.absent===false||MK_NOABS.indexOf(c.subj)>-1||key.split('|')[1]==='cont'}; // «غ» للامتحان فقط، لا للتقويم المستمر
     cur.students.forEach(s=>{ const v=r.marks&&r.marks[s.id]; cur.init[s.id]=v===undefined||v===null?'':String(v); cur.val[s.id]=cur.init[s.id]; });
     let restored=false;
     if(!cur.moved&&!S.viewAs){ try{ const d=JSON.parse(lget('absMk|'+key)||'null');
