@@ -236,6 +236,25 @@ html[data-skin="night"] .pmall[aria-expanded="true"]{color:#1a1406}
 .pmi{display:flex;align-items:baseline;justify-content:space-between;gap:8px;width:100%;text-align:right;border:1px solid var(--border);background:var(--card);color:var(--ink);border-radius:12px;padding:9px 12px;font:inherit;font-size:15.5px;font-weight:600;cursor:pointer}
 .pmi small{color:var(--muted);font-weight:400;font-size:12.5px;white-space:nowrap}
 .pmi.on{border-color:var(--maroon);box-shadow:0 0 0 1px var(--maroon)}
+.mpstats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 12px}
+.mpstats div{background:var(--card);border-radius:14px;padding:8px 4px;text-align:center;line-height:1.3;box-shadow:0 2px 8px rgba(90,70,40,.05)}
+.mpstats b{display:block;font-size:24px;color:var(--maroon)}
+.mpstats b.z{color:#0f6b47}
+.mpstats span{display:block;font-size:12.5px;font-weight:700}
+.mpstats small{display:block;font-size:11.5px;color:var(--muted)}
+.mptab{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden;margin:0 0 14px;font-size:14.5px}
+.mptab th{background:var(--maroon);color:#fff;font-weight:700;padding:7px 4px;font-size:13px}
+.mptab td{padding:7px 4px;text-align:center;border-top:1px solid var(--border)}
+.mptab td:first-child{font-weight:700}
+.mptab td.z{color:#0f6b47;font-weight:700}
+.mptab td.n{color:var(--maroon);font-weight:700}
+.mpc{background:var(--card);border-radius:16px;padding:10px 12px;margin-bottom:8px;box-shadow:0 3px 12px rgba(90,70,40,.05)}
+.mpc .hd{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:16.5px;margin-bottom:4px}
+.mpc .hd em{font-style:normal;font-size:12.5px;background:var(--maroon);color:#fff;border-radius:8px;padding:1px 8px}
+.mpr{display:flex;align-items:center;gap:6px;padding:5px 0;border-top:1px dashed var(--border);font-size:14.5px;line-height:1.4}
+.mpr .sb{flex:1;min-width:0}
+.mpr .sb small{display:block;color:var(--muted);font-size:12.5px}
+.mpr i{flex:none;font-style:normal;font-size:12px;font-weight:700;border-radius:8px;padding:2px 8px;background:var(--maroon-soft);color:var(--maroon)}
 .pmhint{color:var(--muted);font-size:13.5px;text-align:center;padding:4px 0 8px}
 .pmbox{background:var(--card);border-radius:16px;padding:10px 14px 4px;margin-bottom:10px;box-shadow:0 4px 14px rgba(90,70,40,.06)}
 #pmAll{padding-bottom:12px}
@@ -680,6 +699,7 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
         <div class="field"><label for="mkExam">الاختبار</label><select class="ctl" id="mkExam"><option value="cont">التقويم المستمر</option><option value="final">امتحان نهاية الفصل</option></select></div>
       </div>
     </div>
+    <button class="svc hidden" id="mkPendGo" type="button" style="margin:14px 0 0;width:100%;border:0;font:inherit;text-align:right;cursor:pointer"><span class="n">٪</span><b>متابعة رصد الدرجات<small>إحصائية الشعب والمواد التي لم تُرصد درجاتها</small></b></button>
     <div class="two hidden" id="mkGWrap" style="margin-top:22px">
       <div class="field"><label for="mkGrade">الصف</label><select class="ctl" id="mkGrade"></select></div>
       <div class="field"><label for="mkSec">الشعبة</label><select class="ctl" id="mkSec"></select></div>
@@ -695,6 +715,19 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
       <button class="btn" id="mkRepGo" style="margin-top:14px;width:100%">حفظ سجل الدرجات في جهازك</button>
     </div>
     <button class="back" data-home>› رجوع للخلف</button>
+  </section>
+
+  <!-- متابعة رصد الدرجات (صلاحية mkStats): ما لم يُرصد من التقويم المستمر وامتحان نهاية الفصل لكل صف وشعبة ومادة -->
+  <section id="mkPendView" class="hidden">
+    <h2 class="title">متابعة رصد الدرجات</h2>
+    <div class="two">
+      <div class="field"><label for="mpT">الفصل الدراسي</label><select class="ctl" id="mpT"><option value="1">الفصل الأول</option><option value="2">الفصل الثاني</option></select></div>
+      <div class="field"><label for="mpX">الاختبار</label><select class="ctl" id="mpX"><option value="">التقويم والامتحان</option><option value="cont">التقويم المستمر</option><option value="final">امتحان نهاية الفصل</option></select></div>
+    </div>
+    <div class="exg" id="mpG" style="margin-top:14px"></div>
+    <div id="mpWrap"><div class="empty">جارٍ التحميل…</div></div>
+    <button class="btn hidden" id="mpXls" type="button" style="margin-top:10px;width:100%">حفظ الإحصائية في جهازك (Excel)</button>
+    <button class="back" id="mpBack">› رجوع للخلف</button>
   </section>
 
   <!-- رصد درجات شعبة -->
@@ -984,8 +1017,9 @@ function setSession(r){
   S.permAdmin=r.permAdmin===true; store('absPerm',S.permAdmin?'1':null);
   S.examAbs=r.examAbs===true; store('absExAbs',S.examAbs?'1':null);
   S.noSys=r.noSys===true; store('absNoSys',S.noSys?'1':null);
+  S.mkStats=r.mkStats===true; store('absMkStats',S.mkStats?'1':null);
   if(!S.viewAs) lset('absProfile',JSON.stringify({name:r.name,civil:r.civil||'',canLog:r.canLog!==false,canStats:r.canStats===true,
-    classes:r.classes||[],job:S.job||'',fileNo:S.fileNo||'',admin:S.admin,notify:S.notify,marksAll:S.marksAll,permAdmin:S.permAdmin,examAbs:S.examAbs,noSys:S.noSys}));
+    classes:r.classes||[],job:S.job||'',fileNo:S.fileNo||'',admin:S.admin,notify:S.notify,marksAll:S.marksAll,permAdmin:S.permAdmin,examAbs:S.examAbs,noSys:S.noSys,mkStats:S.mkStats}));
   S.token=r.token; S.name=r.name; S.civil=r.civil||''; store('absCivil',S.civil); S.classes=r.classes; S.today=r.today; S.canLog=r.canLog!==false; S.canStats=r.canStats===true;
   store('absToken',r.token); store('absName',r.name); store('absLog',S.canLog?'1':'0'); store('absStats',S.canStats?'1':'0');
   // إحصائية الدخول تُرسل في الخلفية بعد ظهور الصفحة، فلا ينتظرها المعلم
@@ -1061,7 +1095,7 @@ async function doLogin(){
 }
 $('loginBtn').onclick=doLogin;
 $('pass').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
-const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','eduView','ttView','myTTView','genTTView','rosterView','phoneView','reportView','notifyView','marksView','marksEntryView','calView','permView','examView','examTTView','examLogView','examAbsView'];
+const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','eduView','ttView','myTTView','genTTView','rosterView','phoneView','reportView','notifyView','marksView','marksEntryView','calView','permView','examView','examTTView','examLogView','examAbsView','mkPendView'];
 function show(v){ VIEWS.forEach(x=>$(x).classList.toggle('hidden',x!==v)); window.scrollTo(0,0); navSync(v); if(v==='homeView'){ try{ mkGate(); }catch(e){} try{ calBanner(); }catch(e){} } }
 /* زر الرجوع في الهاتف (أو إيماءة الرجوع): يعود داخل البوابة خطوة للخلف بدل الخروج منها */
 let NAV_GUARD=false, NAV_IGNORE=false, NAV_POP=false;
@@ -1084,7 +1118,7 @@ window.addEventListener('popstate',()=>{
   const now=curView();
   if(now&&now!=='homeView'&&now!=='loginView'){ try{ history.pushState({bm:1},''); NAV_GUARD=true; }catch(e){} }
 });
-function logoutLocal(){ try{ localStorage.removeItem('absMkOnlyCont'); }catch(e){} S.permAdmin=false; store('absPerm',null); S.examAbs=false; store('absExAbs',null); S.noSys=false; store('absNoSys',null); $('goSys').classList.remove('hidden'); PM=null; $('goPerm').classList.add('hidden'); S.marksAll=false; store('absMkAll',null); mkCClear(); MK.list=null; MK.cur=null; $('mkList').innerHTML=''; S.notify=false; store('absNotify',null); if($('ntWrap')) $('ntWrap').innerHTML=''; S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
+function logoutLocal(){ try{ localStorage.removeItem('absMkOnlyCont'); }catch(e){} S.permAdmin=false; store('absPerm',null); S.examAbs=false; store('absExAbs',null); S.noSys=false; store('absNoSys',null); S.mkStats=false; store('absMkStats',null); MP.data={}; $('goSys').classList.remove('hidden'); PM=null; $('goPerm').classList.add('hidden'); S.marksAll=false; store('absMkAll',null); mkCClear(); MK.list=null; MK.cur=null; $('mkList').innerHTML=''; S.notify=false; store('absNotify',null); if($('ntWrap')) $('ntWrap').innerHTML=''; S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
 // «رجوع للخلف» في رصد الغياب: من قائمة الطلاب يعود لاختيار الصف والشعبة، ومن الاختيار يعود للرئيسية
 $('recBack').onclick=()=>{
   if($('listWrap').innerHTML.trim()){
@@ -1955,6 +1989,7 @@ $('goMarks').onclick=()=>{
   if(!MK.term){ let t='',x=''; try{ t=sessionStorage.getItem('absMkTerm')||''; x=sessionStorage.getItem('absMkExam')||''; }catch(e){}
     $('mkTerm').value=t||mkDefTerm(); $('mkExam').value=x||'cont'; }
   mkOnlyCont();
+  $('mkPendGo').classList.toggle('hidden',!(S.mkStats&&!S.viewAs));
   show('marksView'); mkLoad();
 };
 $('mkTerm').onchange=$('mkExam').onchange=()=>{ store('absMkTerm',$('mkTerm').value); store('absMkExam',$('mkExam').value); mkLoad(); };
@@ -2080,6 +2115,100 @@ async function mkRepXlsx(r,g,sec){
   const ordered={}; order.forEach(k=>ordered[k]=files[k]);
   await deliverFile(zipStore(ordered,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),'Marks-T'+r.term+'-G'+(MK_GNUM[g]||'')+'-'+(sec?'S'+sec:'All')+'.xlsx');
 }
+/* ---------- متابعة رصد الدرجات (getMarksPending): لمن له صلاحية mkStats ----------
+ الصف: [الصف، الشعبة، المادة، المعلم، التقويم، الامتحان]؛ 1 رُصد، 0 لم يُرصد، -1 لا ينطبق */
+var MP={data:{},grade:'',seq:0};
+const MP_G=['السابع','الثامن','التاسع','العاشر'];
+const MP_X={cont:'التقويم',final:'الامتحان'};
+$('mkPendGo').onclick=()=>{ if(!$('mpT').dataset.set){ $('mpT').value=$('mkTerm').value||mkDefTerm(); $('mpT').dataset.set='1'; } show('mkPendView'); mpLoad(); };
+$('mpBack').onclick=()=>show('marksView');
+$('mpT').onchange=()=>mpLoad();
+$('mpX').onchange=()=>mpRender();
+async function mpLoad(){
+  const t=$('mpT').value, seq=++MP.seq;
+  if(MP.data[t]) mpRender(); else { $('mpWrap').innerHTML='<div class="empty">جارٍ التحميل…</div>'; $('mpG').innerHTML=''; $('mpXls').classList.add('hidden'); }
+  try{ const r=await call('getMarksPending',S.token,t); if(seq!==MP.seq) return; MP.data[t]=r.rows||[]; mpRender(); }
+  catch(e){ if(seq!==MP.seq||MP.data[t]) return; $('mpWrap').innerHTML='<div class="empty">'+esc(msg(e))+'<br><button class="ib" id="mpRetry" style="margin-top:10px">إعادة المحاولة</button></div>'; $('mpRetry').onclick=mpLoad; handleErr(e); }
+}
+// الأجزاء المطلوبة حسب اختيار الاختبار: [[الفهرس في السطر، الاسم]]
+function mpParts(){ const x=$('mpX').value; return [[4,'cont'],[5,'final']].filter(p=>!x||x===p[1]); }
+function mpCalc(rows){
+  const P=mpParts(), o={need:{cont:0,final:0},miss:{cont:0,final:0},secs:{},bySec:{}};
+  rows.forEach(r=>{ const k=r[0]+'|'+r[1]; o.secs[k]=o.secs[k]||0;
+    P.forEach(p=>{ const v=r[p[0]]; if(v<0) return; o.need[p[1]]++; if(!v){ o.miss[p[1]]++; o.secs[k]++; (o.bySec[k]=o.bySec[k]||[]).push([r,p[1]]); } }); });
+  o.nSec=Object.keys(o.secs).length; o.done=Object.keys(o.secs).filter(k=>!o.secs[k]).length;
+  return o;
+}
+function mpRender(){
+  const all=MP.data[$('mpT').value]; if(!all) return;
+  const gs=MP_G.filter(g=>all.some(r=>r[0]===g)).concat([...new Set(all.map(r=>r[0]))].filter(g=>MP_G.indexOf(g)<0));
+  if(MP.grade&&gs.indexOf(MP.grade)<0) MP.grade='';
+  $('mpG').innerHTML=['',...gs].map(g=>'<button type="button" data-g="'+esc(g)+'" aria-selected="'+(g===MP.grade)+'">'+(g||'الكل')+'</button>').join('');
+  $('mpG').querySelectorAll('button').forEach(b=>b.onclick=()=>{ MP.grade=b.dataset.g; mpRender(); });
+  if(!all.length){ $('mpWrap').innerHTML='<div class="empty">لا توجد مواد في الجدول المدرسي.</div>'; $('mpXls').classList.add('hidden'); return; }
+  const rows=MP.grade?all.filter(r=>r[0]===MP.grade):all, C=mpCalc(rows), P=mpParts();
+  const box=(n,t,of)=>'<div><b'+(n?'':' class="z"')+'>'+ar(n)+'</b><span>'+t+'</span><small>'+of+'</small></div>';
+  let h='<div class="mpstats">'+P.map(p=>box(C.miss[p[1]],(p[1]==='cont'?'تقويم':'امتحان')+' لم يُرصد','من '+ar(C.need[p[1]]))).join('')+
+    box(C.nSec-C.done,'شعب غير مكتملة','مكتملة '+ar(C.done)+' من '+ar(C.nSec))+'</div>';
+  if(!MP.grade&&gs.length>1){
+    h+='<table class="mptab"><tr><th>الصف</th>'+P.map(p=>'<th>'+MP_X[p[1]]+' لم يُرصد</th>').join('')+'<th>شعب مكتملة</th></tr>'+
+      gs.map(g=>{ const c=mpCalc(all.filter(r=>r[0]===g)); const td=n=>'<td class="'+(n?'n':'z')+'">'+(n?ar(n):'✔')+'</td>';
+        return '<tr><td>'+esc(g)+'</td>'+P.map(p=>td(c.miss[p[1]])).join('')+'<td>'+ar(c.done)+' / '+ar(c.nSec)+'</td></tr>'; }).join('')+'</table>';
+  }
+  const keys=Object.keys(C.bySec).sort((a,b)=>{ const A=a.split('|'),B=b.split('|'); return (MP_G.indexOf(A[0])-MP_G.indexOf(B[0]))||((+A[1])-(+B[1])); });
+  if(!keys.length) h+='<div class="empty">✔ رُصدت كل الدرجات لهذا الاختيار.</div>';
+  else h+='<div class="grp">لم تُرصد بعد</div>'+keys.map(k=>{ const L=C.bySec[k], a=k.split('|'), by={};
+    L.forEach(x=>{ const id=x[0][2]; (by[id]=by[id]||{r:x[0],p:[]}).p.push(MP_X[x[1]]); });
+    return '<div class="mpc"><div class="hd"><span>'+esc(a[0])+' / '+ar(a[1])+'</span><em>'+ar(L.length)+'</em></div>'+
+      Object.values(by).map(o=>'<div class="mpr"><span class="sb">'+esc(o.r[2])+'<small>'+(o.r[3]?esc(o.r[3]):'بلا معلم في الجدول')+'</small></span>'+o.p.map(t=>'<i>'+t+'</i>').join('')+'</div>').join('')+'</div>'; }).join('');
+  $('mpWrap').innerHTML=h;
+  $('mpXls').classList.remove('hidden');
+}
+$('mpXls').onclick=async()=>{
+  const all=MP.data[$('mpT').value]; if(!all) return;
+  const t=$('mpT').value, x=$('mpX').value, rows=(MP.grade?all.filter(r=>r[0]===MP.grade):all).slice()
+    .sort((a,b)=>(MP_G.indexOf(a[0])-MP_G.indexOf(b[0]))||((+a[1])-(+b[1])));
+  const X=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const c=(ref,v,st)=>'<c r="'+ref+'" t="inlineStr"'+(st?' s="'+st+'"':'')+'><is><t xml:space="preserve">'+X(v)+'</t></is></c>';
+  const n=(ref,v,st)=>'<c r="'+ref+'"'+(st?' s="'+st+'"':'')+'><v>'+v+'</v></c>';
+  const st=v=>v<0?'—':v?'✔ رُصد':'لم يُرصد';
+  const termTxt=t==='2'?'الفصل الدراسي الثاني':'الفصل الدراسي الأول', head='متابعة رصد الدرجات — '+termTxt+(MP.grade?' — الصف '+MP.grade:'')+' — '+muscatNow().toISOString().slice(0,10);
+  const sheet=(rowsXml,cols,last,merges)=>'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+    '<sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews><cols>'+cols+'</cols><sheetData>'+rowsXml+'</sheetData>'+
+    '<mergeCells count="'+merges.length+'">'+merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells><pageSetup paperSize="9" orientation="portrait"/></worksheet>';
+  // ورقة ١: ملخص لكل صف
+  const gs=MP_G.filter(g=>rows.some(r=>r[0]===g));
+  let s1='<row r="1">'+c('A1',SCHOOL_NAME,1)+'</row><row r="2">'+c('A2',head,2)+'</row>'+
+    '<row r="4">'+['الصف','التقويم: المطلوب','التقويم: لم يُرصد','الامتحان: المطلوب','الامتحان: لم يُرصد','عدد الشعب','الشعب المكتملة'].map((h,i)=>c('ABCDEFG'[i]+'4',h,3)).join('')+'</row>';
+  const old=$('mpX').value; $('mpX').value='';
+  const tot=[0,0,0,0,0,0]; gs.forEach((g,j)=>{ const q=mpCalc(rows.filter(r=>r[0]===g)), v=[q.need.cont,q.miss.cont,q.need.final,q.miss.final,q.nSec,q.done]; v.forEach((y,i)=>tot[i]+=y);
+    s1+='<row r="'+(5+j)+'">'+c('A'+(5+j),g,4)+v.map((y,i)=>n('BCDEFG'[i]+(5+j),y,4)).join('')+'</row>'; });
+  const R=5+gs.length; s1+='<row r="'+R+'">'+c('A'+R,'المجموع',3)+tot.map((y,i)=>n('BCDEFG'[i]+R,y,3)).join('')+'</row>';
+  $('mpX').value=old;
+  // ورقة ٢: ما لم يُرصد (حسب اختيار الاختبار)
+  const miss=rows.filter(r=>(!x||x==='cont')&&r[4]===0||(!x||x==='final')&&r[5]===0);
+  let s2='<row r="1">'+c('A1',SCHOOL_NAME,1)+'</row><row r="2">'+c('A2',head+' — عدد: '+miss.length,2)+'</row>'+
+    '<row r="4">'+['الصف','الشعبة','المادة','المعلم','التقويم المستمر','امتحان نهاية الفصل'].map((h,i)=>c('ABCDEF'[i]+'4',h,3)).join('')+'</row>';
+  miss.forEach((r,j)=>{ const q=5+j; s2+='<row r="'+q+'">'+c('A'+q,r[0],4)+n('B'+q,+r[1]||0,4)+c('C'+q,r[2],5)+c('D'+q,r[3]||'بلا معلم في الجدول',5)+c('E'+q,st(r[4]),4)+c('F'+q,st(r[5]),4)+'</row>'; });
+  const files={}, names=['الملخص','لم تُرصد'];
+  files['xl/worksheets/sheet1.xml']=sheet(s1,'<col min="1" max="1" width="14" customWidth="1"/><col min="2" max="7" width="17" customWidth="1"/>','G',['A1:G1','A2:G2']);
+  files['xl/worksheets/sheet2.xml']=sheet(s2,'<col min="1" max="2" width="10" customWidth="1"/><col min="3" max="3" width="24" customWidth="1"/><col min="4" max="4" width="34" customWidth="1"/><col min="5" max="6" width="18" customWidth="1"/>','F',['A1:F1','A2:F2']);
+  files['xl/workbook.xml']='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>'+
+    names.map((nm,i)=>'<sheet name="'+nm+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>';
+  files['xl/_rels/workbook.xml.rels']='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+    names.map((nm,i)=>'<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+
+    '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  files['xl/styles.xml']=XLSX_STYLES;
+  files['_rels/.rels']='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  files['[Content_Types].xml']='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+
+    names.map((nm,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>';
+  const order=['[Content_Types].xml','_rels/.rels','xl/workbook.xml','xl/_rels/workbook.xml.rels','xl/styles.xml','xl/worksheets/sheet1.xml','xl/worksheets/sheet2.xml'];
+  const ordered={}; order.forEach(k=>ordered[k]=files[k]);
+  const b=$('mpXls'); b.disabled=true;
+  try{ await deliverFile(zipStore(ordered,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),'Marks-Pending-T'+t+(MP.grade?'-G'+(MK_GNUM[MP.grade]||''):'')+'.xlsx'); toast('تم حفظ الإحصائية في جهازك.'); }
+  catch(e){ toast(msg(e)); } finally{ b.disabled=false; }
+};
 $('mkGrade').onchange=()=>{ MK.grade=$('mkGrade').value; MK.section=''; mkRender(); };
 $('mkSec').onchange=()=>{ MK.section=$('mkSec').value; mkRender(); };
 async function mkOpen(c){
@@ -3027,7 +3156,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){ window.addEventL
   else if(ios) $('osAnd').classList.add('hidden');
   else if(and) $('osIos').classList.add('hidden');
 
-  let t=null; try{ t=sessionStorage.getItem('absToken'); S.name=sessionStorage.getItem('absName')||''; S.civil=sessionStorage.getItem('absCivil')||''; S.canLog=sessionStorage.getItem('absLog')!=='0'; S.canStats=sessionStorage.getItem('absStats')==='1'; S.admin=sessionStorage.getItem('absAdmin')==='1'; S.viewAs=sessionStorage.getItem('absViewAs')||''; S.notify=sessionStorage.getItem('absNotify')==='1'; S.marksAll=sessionStorage.getItem('absMkAll')==='1'; S.permAdmin=sessionStorage.getItem('absPerm')==='1'; S.examAbs=sessionStorage.getItem('absExAbs')==='1'; S.noSys=sessionStorage.getItem('absNoSys')==='1'; }catch(e){}
+  let t=null; try{ t=sessionStorage.getItem('absToken'); S.name=sessionStorage.getItem('absName')||''; S.civil=sessionStorage.getItem('absCivil')||''; S.canLog=sessionStorage.getItem('absLog')!=='0'; S.canStats=sessionStorage.getItem('absStats')==='1'; S.admin=sessionStorage.getItem('absAdmin')==='1'; S.viewAs=sessionStorage.getItem('absViewAs')||''; S.notify=sessionStorage.getItem('absNotify')==='1'; S.marksAll=sessionStorage.getItem('absMkAll')==='1'; S.permAdmin=sessionStorage.getItem('absPerm')==='1'; S.examAbs=sessionStorage.getItem('absExAbs')==='1'; S.noSys=sessionStorage.getItem('absNoSys')==='1'; S.mkStats=sessionStorage.getItem('absMkStats')==='1'; }catch(e){}
   let prof=null; try{ prof=JSON.parse(lget('absProfile')||'null'); }catch(e){ prof=null; }
   const remembered=!!lget('absRemember');
   const muscatToday=()=>new Date(Date.now()+240*60000).toISOString().slice(0,10);
@@ -3035,7 +3164,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){ window.addEventL
   const instant=()=>{
     if(!prof) return false;
     S.name=S.name||prof.name; S.civil=S.civil||prof.civil; S.job=prof.job; S.fileNo=prof.fileNo;
-    if(!t){ S.canLog=prof.canLog; S.canStats=prof.canStats; S.admin=prof.admin===true; S.notify=prof.notify===true; S.marksAll=prof.marksAll===true; S.permAdmin=prof.permAdmin===true; S.examAbs=prof.examAbs===true; S.noSys=prof.noSys===true; }
+    if(!t){ S.canLog=prof.canLog; S.canStats=prof.canStats; S.admin=prof.admin===true; S.notify=prof.notify===true; S.marksAll=prof.marksAll===true; S.permAdmin=prof.permAdmin===true; S.examAbs=prof.examAbs===true; S.noSys=prof.noSys===true; S.mkStats=prof.mkStats===true; }
     S.classes=prof.classes||[]; S.today=muscatToday();
     startApp(); return true;
   };
