@@ -1257,11 +1257,14 @@ $('pmCard').onclick=async e=>{
 /* ---------- الامتحانات ----------
  الجدول من صور وزارة التعليم (الفصل الأول، الدور الأول ٢٠٢٦/٢٠٢٧)، توقيت الفترة الصباحية. عند صدور جدول جديد تُستبدل EXAMS.
  [التاريخ، المادة، زمن الامتحان، من، إلى] */
-const EXAMS={
-  '78':{t:'السابع والثامن',g:['السابع','الثامن'],l:[
+// السابع والثامن جدول واحد
+const L78=[
     ['2026-12-20','الرياضيات','ساعة ونصف','8:00','9:30'],['2026-12-21','الدراسات الاجتماعية','ساعة ونصف','8:00','9:30'],
     ['2026-12-22','التربية الإسلامية','ساعتان','8:00','10:00'],['2026-12-23','اللغة الإنجليزية','ساعتان','8:00','10:00'],
-    ['2026-12-24','اللغة العربية','ساعتان','8:00','10:00'],['2026-12-27','العلوم','ساعة ونصف','8:00','9:30']]},
+    ['2026-12-24','اللغة العربية','ساعتان','8:00','10:00'],['2026-12-27','العلوم','ساعة ونصف','8:00','9:30']];
+const EXAMS={
+  '7':{t:'السابع',g:['السابع'],l:L78},
+  '8':{t:'الثامن',g:['الثامن'],l:L78},
   '9':{t:'التاسع',g:['التاسع'],l:[
     ['2026-12-20','الرياضيات','ساعة ونصف','8:00','9:30'],['2026-12-21','الدراسات الاجتماعية','ساعة ونصف','8:00','9:30'],
     ['2026-12-22','اللغة الإنجليزية','ساعتان','8:00','10:00'],['2026-12-23','الكيمياء','ساعة ونصف','8:00','9:30'],
@@ -1282,7 +1285,7 @@ const exDM=d=>ar(exD(d).getUTCDate())+' '+EX_MON[exD(d).getUTCMonth()];
 let EX_TAB=null;
 function exTabDefault(){
   try{ const v=localStorage.getItem('absExTab'); if(EXAMS[v]) return v; }catch(e){}
-  return '78';
+  return '7';
 }
 $('goExam').onclick=()=>show('examView');
 $('goExTT').onclick=()=>{ EX_TAB=EX_TAB||exTabDefault(); show('examTTView'); exRender(); };
@@ -1290,7 +1293,7 @@ $('exTTBack').onclick=()=>show('examView');
 $('exTabs').onclick=e=>{ const b=e.target.closest('[data-t]'); if(!b) return; EX_TAB=b.dataset.t; try{ localStorage.setItem('absExTab',EX_TAB); }catch(e){} exRender(); };
 function exRender(){
   const T=EXAMS[EX_TAB], today=exToday();
-  $('exTabs').innerHTML=['78','9','10'].map(k=>'<button type="button" role="tab" data-t="'+k+'" aria-selected="'+(k===EX_TAB)+'">'+EXAMS[k].t+'</button>').join('');
+  $('exTabs').innerHTML=['7','8','9','10'].map(k=>'<button type="button" role="tab" data-t="'+k+'" aria-selected="'+(k===EX_TAB)+'">'+EXAMS[k].t+'</button>').join('');
   const nx=T.l.find(x=>x[0]>=today);
   if(!nx) $('exNext').innerHTML='<div class="exnext">انتهت امتحانات '+T.t+' 🎉</div>';
   else{
