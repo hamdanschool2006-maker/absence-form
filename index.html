@@ -196,8 +196,20 @@ html[data-skin="night"] .pmall[aria-expanded="true"]{color:#1a1406}
 #pmAll{padding-bottom:12px}
 #pmAll .ctl{margin:6px 0}
 .pmst{font-size:13.5px;color:var(--muted);margin-bottom:8px}
-.pmbtns{display:flex;gap:8px}.pmbtns .btn{flex:1;margin:0;padding:10px 6px;font-size:15px}
-.pmoff{flex:1;border:2px solid var(--maroon);background:transparent;color:var(--maroon);border-radius:22px;padding:8px 6px;font:inherit;font-size:15px;font-weight:600;cursor:pointer}.pmoff:disabled{opacity:.45}
+.pmstats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:0 0 10px}
+.pmstats div{background:var(--card);border-radius:12px;padding:7px 4px;text-align:center;line-height:1.25;box-shadow:0 2px 8px rgba(90,70,40,.05)}
+.pmstats b{display:block;font-size:20px;color:var(--maroon)}
+.pmstats span{font-size:11.5px;color:var(--muted);font-weight:600}
+.pmstats small{grid-column:1/-1;text-align:center;font-size:12px;color:var(--muted)}
+.pmseg{display:flex;gap:6px;margin-bottom:8px}
+.pmseg button{flex:1;border:2px solid var(--border);background:transparent;color:var(--ink);border-radius:14px;padding:8px 4px;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer}
+.pmseg button[aria-checked="true"]{border-color:var(--maroon);background:var(--maroon);color:#fff}
+html[data-skin="night"] .pmseg button[aria-checked="true"]{color:#1a1406}
+.pmsave{margin:4px 0 6px;padding:10px;font-size:16px}
+.pmacts{display:flex;gap:8px;align-items:center;padding:8px 0 6px;border-top:1px solid var(--border)}
+.pmacts .btn{flex:2;margin:0;padding:10px;font-size:16px}
+.pmacts .pmcancel{flex:1;border:2px solid var(--border);background:transparent;color:var(--muted);border-radius:22px;padding:8px;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.pmr.chg span{color:var(--maroon)}
 .pmh{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
 .pmh b{font-size:16.5px;line-height:1.35}
 .pmh small{color:var(--muted);font-size:12.5px;white-space:nowrap}
@@ -657,6 +669,7 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
   <!-- إدارة الصلاحيات (لصاحب الرقم في PERM_OWNERS في الخادم) -->
   <section id="permView" class="hidden">
     <h2 class="title">إدارة الصلاحيات</h2>
+    <div class="pmstats" id="pmStats"></div>
     <div class="pmtop">
       <input class="ctl" id="pmQ" type="search" placeholder="ابحث باسم المعلم أو رقمه" autocomplete="off">
       <button class="pmall" id="pmAllBtn" type="button" aria-expanded="false">☑ كل المعلمين</button>
@@ -665,7 +678,8 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
       <div class="pmh"><b>صلاحية لكل المعلمين</b><small id="pmAllN"></small></div>
       <select class="ctl" id="pmAllK"></select>
       <div class="pmst" id="pmAllSt"></div>
-      <div class="pmbtns"><button class="btn" id="pmAllOn" type="button">فتحها للجميع</button><button class="pmoff" id="pmAllOff" type="button">إغلاقها عن الجميع</button></div>
+      <div class="pmseg" role="radiogroup" aria-label="الإجراء"><button type="button" role="radio" aria-checked="false" data-v="1">فتحها للجميع</button><button type="button" role="radio" aria-checked="false" data-v="0">إغلاقها عن الجميع</button></div>
+      <button class="btn pmsave" id="pmAllSave" type="button" disabled>حفظ</button>
     </div>
     <div id="pmRes"></div>
     <div id="pmCard"></div>
@@ -1103,63 +1117,84 @@ document.querySelectorAll('#notifyView .nchip').forEach(b=>b.onclick=()=>{
 });
 $('goNotify').onclick=()=>{ if(!S.notify) return; ntInit(); show('notifyView'); };
 /* إدارة الصلاحيات: getPermissions / setPermission في الخادم (لصاحب الرقم في PERM_OWNERS فقط) */
-var PM=null, PM_SEL='';
+var PM=null, PM_SEL='', PM_DRAFT={}, PM_ALLV=null;
 const PM_T={admin:'عرض صفحة معلم'};                 // عمود «المشرفين» في الورقة
 const pmT=x=>PM_T[x.k]||x.t;
-$('goPerm').onclick=()=>{ if(!S.permAdmin) return; PM_SEL=''; $('pmQ').value=''; pmAllShow(false); show('permView'); pmLoad(); };
+$('goPerm').onclick=()=>{ if(!S.permAdmin) return; PM_SEL=''; PM_DRAFT={}; $('pmQ').value=''; pmAllShow(false); show('permView'); pmLoad(); };
 async function pmLoad(){
   $('pmRes').innerHTML=PM?'':'<div class="pmhint">جارٍ التحميل…</div>'; $('pmCard').innerHTML='';
+  if(PM) pmRender();
   try{ PM=await call('getPermissions',S.token); pmRender(); }
   catch(e){ if(!PM) $('pmRes').innerHTML='<div class="pmhint">'+esc(msg(e))+'</div>'; handleErr(e); }
 }
+const pmPool=()=>PM.list.filter(t=>t.active&&!t.fixed);
+function pmStats(){
+  const A=pmPool();
+  $('pmStats').innerHTML=PM.perms.map(x=>'<div><b>'+ar(A.filter(t=>t.p[x.k]).length)+'</b><span>'+esc(pmT(x))+'</span></div>').join('')+
+    '<small>عدد المعلمين الممنوحين كل صلاحية، من '+ar(A.length)+' معلمًا</small>';
+}
 function pmRender(){
   if(!PM) return;
+  pmStats(); pmAllStat();
+  const allOpen=!$('pmAll').classList.contains('hidden');
   const q=phNorm($('pmQ').value).join(' ');
+  if(allOpen){ $('pmRes').innerHTML=''; $('pmCard').innerHTML=''; return; }   // «كل المعلمين»: لا أسماء
   if(!q){ $('pmRes').innerHTML=PM_SEL?'':'<div class="pmhint">اكتب اسم المعلم أو رقمه المدني ثم اختره.</div>'; }
   else{
     const L=PM.list.filter(t=>phNorm(t.name).join(' ').indexOf(q)>-1||t.civil.indexOf(q)>-1).sort((a,b)=>b.active-a.active);
-    $('pmRes').innerHTML=L.length?L.slice(0,8).map(t=>'<button type="button" class="pmi'+(t.civil===PM_SEL?' on':'')+'" data-c="'+esc(t.civil)+'">'+esc(t.name||t.civil)+'<small>'+(t.active?esc(t.job||''):'حساب موقوف')+'</small></button>').join('')+
+    $('pmRes').innerHTML=L.length?L.slice(0,8).map(t=>'<button type="button" class="pmi" data-c="'+esc(t.civil)+'">'+esc(t.name||t.civil)+'<small>'+(t.active?esc(t.job||''):'حساب موقوف')+'</small></button>').join('')+
       (L.length>8?'<div class="pmhint">و'+ar(L.length-8)+' آخرون، أكمل كتابة الاسم.</div>':''):'<div class="pmhint">لا يوجد معلم بهذا الاسم.</div>';
   }
-  const t=PM.list.find(x=>x.civil===PM_SEL);
-  $('pmCard').innerHTML=!t?'':'<div class="pmbox" data-c="'+esc(t.civil)+'"><div class="pmh"><b>'+esc(t.name||t.civil)+'</b><small>'+
+  const t=q?null:PM.list.find(x=>x.civil===PM_SEL);
+  if(!t){ $('pmCard').innerHTML=''; return; }
+  const nChg=Object.keys(PM_DRAFT).length;
+  $('pmCard').innerHTML='<div class="pmbox" data-c="'+esc(t.civil)+'"><div class="pmh"><b>'+esc(t.name||t.civil)+'</b><small>'+
       (t.fixed?'صاحب الصلاحيات':!t.active?'حساب موقوف':esc(t.job||''))+'</small></div>'+
-      PM.perms.map(x=>'<div class="pmr"><span>'+esc(pmT(x))+'<small>'+esc(x.d)+'</small></span><button class="sw" type="button" role="switch" aria-checked="'+(t.p[x.k]?'true':'false')+'" aria-label="'+esc(pmT(x)+': '+t.name)+'" data-k="'+x.k+'"'+(t.fixed?' disabled':'')+'></button></div>').join('')+'</div>';
-  pmAllStat();
+      PM.perms.map(x=>{ const v=x.k in PM_DRAFT?PM_DRAFT[x.k]:!!t.p[x.k];
+        return '<div class="pmr'+(x.k in PM_DRAFT?' chg':'')+'"><span>'+esc(pmT(x))+'<small>'+esc(x.d)+'</small></span><button class="sw" type="button" role="switch" aria-checked="'+(v?'true':'false')+'" aria-label="'+esc(pmT(x)+': '+t.name)+'" data-k="'+x.k+'"'+(t.fixed?' disabled':'')+'></button></div>'; }).join('')+
+      (t.fixed?'':'<div class="pmacts"><button class="btn" id="pmSave" type="button"'+(nChg?'':' disabled')+'>حفظ'+(nChg?' ('+ar(nChg)+')':'')+'</button><button class="pmcancel" id="pmCancel" type="button"'+(nChg?'':' disabled')+'>إلغاء</button></div>')+'</div>';
 }
-$('pmQ').oninput=()=>{ PM_SEL=''; pmRender(); };
-$('pmRes').onclick=e=>{ const b=e.target.closest('.pmi'); if(!b) return; PM_SEL=b.dataset.c; $('pmQ').value=''; pmRender(); };
+$('pmQ').oninput=()=>{ PM_SEL=''; PM_DRAFT={}; pmAllShow(false); pmRender(); };
+$('pmRes').onclick=e=>{ const b=e.target.closest('.pmi'); if(!b) return; PM_SEL=b.dataset.c; PM_DRAFT={}; $('pmQ').value=''; pmRender(); };
 $('pmCard').onclick=async e=>{
-  const b=e.target.closest('.sw'); if(!b||b.disabled||b.classList.contains('busy')) return;
-  const civ=b.closest('[data-c]').dataset.c, k=b.dataset.k, t=PM.list.find(x=>x.civil===civ); if(!t) return;
-  const on=!t.p[k]; t.p[k]=on; b.setAttribute('aria-checked',on?'true':'false'); b.classList.add('busy');
-  try{ await call('setPermission',S.token,civ,k,on); toast((on?'تم منح ':'تم سحب ')+'«'+pmT(PM.perms.find(x=>x.k===k)||{k})+'» '+(on?'لـ':'من ')+t.name); }
-  catch(err){ t.p[k]=!on; handleErr(err); }
-  b.classList.remove('busy'); pmRender();
+  const t=PM&&PM.list.find(x=>x.civil===PM_SEL); if(!t) return;
+  const sw=e.target.closest('.sw');
+  if(sw){ if(sw.disabled) return; const k=sw.dataset.k, cur=k in PM_DRAFT?PM_DRAFT[k]:!!t.p[k];
+    if(!cur===!!t.p[k]) delete PM_DRAFT[k]; else PM_DRAFT[k]=!cur; pmRender(); return; }
+  if(e.target.closest('#pmCancel')){ PM_DRAFT={}; pmRender(); return; }
+  if(!e.target.closest('#pmSave')) return;
+  const ks=Object.keys(PM_DRAFT); if(!ks.length) return;
+  $('pmSave').disabled=true; $('pmSave').textContent='جارٍ الحفظ…';
+  try{
+    for(const k of ks){ await call('setPermission',S.token,t.civil,k,PM_DRAFT[k]); t.p[k]=PM_DRAFT[k]; delete PM_DRAFT[k]; }
+    toast('تم حفظ صلاحيات '+t.name);
+  }catch(err){ handleErr(err); }
+  pmRender();
 };
 // كل المعلمين: صلاحية واحدة تُفتح أو تُغلق للجميع (setPermissionAll)
-function pmAllShow(v){ $('pmAll').classList.toggle('hidden',!v); $('pmAllBtn').setAttribute('aria-expanded',v?'true':'false'); }
-$('pmAllBtn').onclick=()=>{ const v=$('pmAll').classList.contains('hidden'); pmAllShow(v); if(v) pmAllStat(); };
+function pmAllShow(v){ $('pmAll').classList.toggle('hidden',!v); $('pmAllBtn').setAttribute('aria-expanded',v?'true':'false');
+  if(v){ PM_SEL=''; PM_DRAFT={}; $('pmQ').value=''; } PM_ALLV=null; }
+$('pmAllBtn').onclick=()=>{ pmAllShow($('pmAll').classList.contains('hidden')); pmRender(); };
 function pmAllStat(){
   if(!PM) return;
   const sel=$('pmAllK');
   if(!sel.options.length) sel.innerHTML=PM.perms.map(x=>'<option value="'+x.k+'">'+esc(pmT(x))+'</option>').join('');
-  const A=PM.list.filter(t=>t.active&&!t.fixed), n=A.filter(t=>t.p[sel.value]).length;
+  const A=pmPool(), n=A.filter(t=>t.p[sel.value]).length;
   $('pmAllN').textContent=ar(A.length)+' معلمًا';
   $('pmAllSt').textContent='مفعّلة الآن لـ '+ar(n)+' من '+ar(A.length)+'.';
+  document.querySelectorAll('.pmseg button').forEach(b=>b.setAttribute('aria-checked',String(PM_ALLV!==null&&b.dataset.v===(PM_ALLV?'1':'0'))));
+  $('pmAllSave').disabled=PM_ALLV===null;
 }
-$('pmAllK').onchange=pmAllStat;
-async function pmAllSet(on){
-  const k=$('pmAllK').value, x=PM.perms.find(p=>p.k===k); if(!x) return;
-  if(!confirm((on?'فتح':'إغلاق')+' صلاحية «'+pmT(x)+'» '+(on?'لكل':'عن كل')+' المعلمين؟')) return;
-  $('pmAllOn').disabled=$('pmAllOff').disabled=true;
+$('pmAllK').onchange=()=>{ PM_ALLV=null; pmAllStat(); };
+document.querySelector('.pmseg').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; PM_ALLV=b.dataset.v==='1'; pmAllStat(); };
+$('pmAllSave').onclick=async()=>{
+  const k=$('pmAllK').value, x=PM.perms.find(p=>p.k===k), on=PM_ALLV; if(!x||on===null) return;
+  $('pmAllSave').disabled=true; $('pmAllSave').textContent='جارٍ الحفظ…';
   try{ await call('setPermissionAll',S.token,k,on); PM.list.forEach(t=>{ if(!t.fixed) t.p[k]=on; });
-    toast((on?'تم فتح ':'تم إغلاق ')+'«'+pmT(x)+'» '+(on?'لكل':'عن كل')+' المعلمين'); pmRender(); }
+    toast((on?'تم فتح ':'تم إغلاق ')+'«'+pmT(x)+'» '+(on?'لكل':'عن كل')+' المعلمين'); PM_ALLV=null; }
   catch(err){ handleErr(err); }
-  $('pmAllOn').disabled=$('pmAllOff').disabled=false;
-}
-$('pmAllOn').onclick=()=>pmAllSet(true);
-$('pmAllOff').onclick=()=>pmAllSet(false);
+  $('pmAllSave').textContent='حفظ'; pmRender();
+};
 function ntAbsText(x){
   if(x.full) return 'تغيّب عن المدرسة يومًا كاملًا';
   const p=x.periods.map(n=>ar(n)).join('، ');
