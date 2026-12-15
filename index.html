@@ -181,6 +181,26 @@ input[type=date].ctl::-webkit-date-and-time-value{text-align:right}
 .svc .n{width:34px;height:34px;border-radius:11px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--g1),var(--g2))}
 .svc b{font-family:"Amiri",serif;font-size:21px;flex:1}
 button.svc{width:100%;border:0;text-align:right;font:inherit;cursor:pointer}
+/* إدارة الصلاحيات */
+.pmchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.pmchip{border:2px solid var(--border);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;font-size:14.5px;font-weight:600;cursor:pointer}
+.pmchip b{color:var(--maroon);margin-inline-start:4px}
+.pmchip.on{background:var(--maroon);border-color:var(--maroon);color:#fff}.pmchip.on b{color:#fff}
+.pmc{background:var(--card);border-radius:22px;padding:14px 16px 8px;margin-bottom:12px;box-shadow:0 6px 18px rgba(90,70,40,.06)}
+.pmc.off{opacity:.6}
+.pmh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:4px}
+.pmh b{font-family:"Amiri",serif;font-size:20px;line-height:1.35}
+.pmh small{color:var(--muted);font-size:13px;white-space:nowrap}
+.pmr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--border)}
+.pmr span{font-size:15.5px;font-weight:600;line-height:1.4}.pmr span small{display:block;font-weight:400;font-size:12.5px;color:var(--muted)}
+.sw{position:relative;flex:none;width:52px;height:30px;border-radius:30px;border:0;background:var(--border);cursor:pointer;transition:background .2s;padding:0}
+.sw::after{content:"";position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);transition:transform .2s}
+.sw[aria-checked="true"]{background:var(--g1)}
+.sw[aria-checked="true"]::after{transform:translateX(-22px)}
+.sw:disabled{opacity:.55;cursor:default}
+.sw.busy{opacity:.6}
+.sw:focus-visible{outline:2px solid var(--maroon);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.sw,.sw::after{transition:none}}
 .svc small{display:block;font-family:inherit;font-size:14px;font-weight:400;color:var(--muted)}
 .svc::after{content:"↗";font-size:20px;color:var(--muted)}
 .svc:focus-visible{outline:2px solid var(--g1);outline-offset:2px}
@@ -522,6 +542,10 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/><path d="M15.5 16.5l1.5 1.5 2.5-3"/></svg></span>
         <b>استبانة المعلم</b><small>استبانة تطوير الأداء المدرسي، تُعبّأ في البوابة التعليمية</small>
       </a>
+      <button class="tile hidden" id="goPerm">
+        <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>
+        <b>إدارة الصلاحيات</b><small>منح المعلمين صلاحيات السجلات والمشرفين ونقل الدرجات والإشعارات</small>
+      </button>
     </div>
     <details class="install" id="installCard">
       <summary>أضف بوابة المعلم إلى الشاشة الرئيسية للهاتف</summary>
@@ -616,6 +640,16 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
     <a class="svc" href="https://home.moe.gov.om/ar/manaheg" target="_blank" rel="noopener"><span class="n">١</span><b>المكتبة الرقمية<small>المناهج الدراسية لجميع الصفوف</small></b></a>
     <a class="svc" href="https://home.moe.gov.om/ar/zawity" target="_blank" rel="noopener"><span class="n">٢</span><b>مكتبة زاويتي<small>امتحانات سابقة ونماذج إجاباتها</small></b></a>
     <button class="svc" id="goCal" type="button"><span class="n">٣</span><b>التقويم السنوي<small>العام الدراسي ٢٠٢٦/٢٠٢٧م: الإجازات والامتحانات والمناسبات</small></b></button>
+    <button class="back" data-home>› رجوع للخلف</button>
+  </section>
+
+  <!-- إدارة الصلاحيات (لصاحب الرقم في PERM_OWNERS في الخادم) -->
+  <section id="permView" class="hidden">
+    <h2 class="title">إدارة الصلاحيات</h2>
+    <div class="who">التغيير يُحفظ فورًا في «حسابات_الأنظمة»، ويسري على المعلم عند فتحه البوابة.</div>
+    <div class="pmchips" id="pmChips"></div>
+    <input class="ctl" id="pmQ" type="search" placeholder="ابحث باسم المعلم أو رقمه المدني" autocomplete="off" style="margin-bottom:14px">
+    <div id="pmWrap"><div class="empty">جارٍ التحميل…</div></div>
     <button class="back" data-home>› رجوع للخلف</button>
   </section>
 
@@ -828,8 +862,9 @@ function setSession(r){
   S.admin=r.admin===true; S.viewAs=r.viewAs?r.name:''; store('absAdmin',S.admin?'1':null); store('absViewAs',S.viewAs||null);
   S.notify=r.notify===true; store('absNotify',S.notify?'1':null);
   S.marksAll=r.marksAll===true; store('absMkAll',S.marksAll?'1':null);
+  S.permAdmin=r.permAdmin===true; store('absPerm',S.permAdmin?'1':null);
   if(!S.viewAs) lset('absProfile',JSON.stringify({name:r.name,civil:r.civil||'',canLog:r.canLog!==false,canStats:r.canStats===true,
-    classes:r.classes||[],job:S.job||'',fileNo:S.fileNo||'',admin:S.admin,notify:S.notify,marksAll:S.marksAll}));
+    classes:r.classes||[],job:S.job||'',fileNo:S.fileNo||'',admin:S.admin,notify:S.notify,marksAll:S.marksAll,permAdmin:S.permAdmin}));
   S.token=r.token; S.name=r.name; S.civil=r.civil||''; store('absCivil',S.civil); S.classes=r.classes; S.today=r.today; S.canLog=r.canLog!==false; S.canStats=r.canStats===true;
   store('absToken',r.token); store('absName',r.name); store('absLog',S.canLog?'1':'0'); store('absStats',S.canStats?'1':'0');
   // إحصائية الدخول تُرسل في الخلفية بعد ظهور الصفحة، فلا ينتظرها المعلم
@@ -905,7 +940,7 @@ async function doLogin(){
 }
 $('loginBtn').onclick=doLogin;
 $('pass').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
-const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','eduView','ttView','myTTView','genTTView','rosterView','phoneView','reportView','notifyView','marksView','marksEntryView','calView'];
+const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','eduView','ttView','myTTView','genTTView','rosterView','phoneView','reportView','notifyView','marksView','marksEntryView','calView','permView'];
 function show(v){ VIEWS.forEach(x=>$(x).classList.toggle('hidden',x!==v)); window.scrollTo(0,0); navSync(v); if(v==='homeView'){ try{ mkGate(); }catch(e){} try{ calBanner(); }catch(e){} } }
 /* زر الرجوع في الهاتف (أو إيماءة الرجوع): يعود داخل البوابة خطوة للخلف بدل الخروج منها */
 let NAV_GUARD=false, NAV_IGNORE=false, NAV_POP=false;
@@ -928,7 +963,7 @@ window.addEventListener('popstate',()=>{
   const now=curView();
   if(now&&now!=='homeView'&&now!=='loginView'){ try{ history.pushState({bm:1},''); NAV_GUARD=true; }catch(e){} }
 });
-function logoutLocal(){ try{ localStorage.removeItem('absMkOnlyCont'); }catch(e){} S.marksAll=false; store('absMkAll',null); mkCClear(); MK.list=null; MK.cur=null; $('mkList').innerHTML=''; S.notify=false; store('absNotify',null); if($('ntWrap')) $('ntWrap').innerHTML=''; S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
+function logoutLocal(){ try{ localStorage.removeItem('absMkOnlyCont'); }catch(e){} S.permAdmin=false; store('absPerm',null); PM=null; $('goPerm').classList.add('hidden'); S.marksAll=false; store('absMkAll',null); mkCClear(); MK.list=null; MK.cur=null; $('mkList').innerHTML=''; S.notify=false; store('absNotify',null); if($('ntWrap')) $('ntWrap').innerHTML=''; S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
 // «رجوع للخلف» في رصد الغياب: من قائمة الطلاب يعود لاختيار الصف والشعبة، ومن الاختيار يعود للرئيسية
 $('recBack').onclick=()=>{
   if($('listWrap').innerHTML.trim()){
@@ -1004,6 +1039,7 @@ function startApp(){
   $('goLog').classList.toggle('hidden',!S.canLog);
   $('goStats').classList.toggle('hidden',!S.canStats);
   $('goNotify').classList.toggle('hidden',!S.notify);
+  $('goPerm').classList.toggle('hidden',!S.permAdmin);
   const sd=$('stDate'); sd.max=S.today; if(!sd.value) sd.value=S.today; stShowDay();
   fillGrades();
   const d=$('date'); d.max=S.today; if(!d.value) d.value=S.today; showDay();
@@ -1047,6 +1083,37 @@ document.querySelectorAll('#notifyView .nchip').forEach(b=>b.onclick=()=>{
   ta.value=ta.value.slice(0,a)+tok+ta.value.slice(z); ta.focus(); ta.selectionStart=ta.selectionEnd=a+tok.length; ta.oninput();
 });
 $('goNotify').onclick=()=>{ if(!S.notify) return; ntInit(); show('notifyView'); };
+/* إدارة الصلاحيات: getPermissions / setPermission في الخادم (لصاحب الرقم في PERM_OWNERS فقط) */
+var PM=null, PM_F='';
+$('goPerm').onclick=()=>{ if(!S.permAdmin) return; show('permView'); pmLoad(); };
+async function pmLoad(){
+  if(!PM) $('pmWrap').innerHTML='<div class="empty">جارٍ التحميل…</div>';
+  try{ PM=await call('getPermissions',S.token); pmRender(); }
+  catch(e){ if(!PM) $('pmWrap').innerHTML='<div class="empty">'+esc(msg(e))+'</div>'; handleErr(e); }
+}
+function pmRender(){
+  if(!PM) return;
+  const cnt=k=>PM.list.filter(t=>t.active&&t.p[k]).length;
+  $('pmChips').innerHTML='<button class="pmchip'+(PM_F?'':' on')+'" data-f="">الكل<b>'+ar(PM.list.filter(t=>t.active).length)+'</b></button>'+
+    PM.perms.map(x=>'<button class="pmchip'+(PM_F===x.k?' on':'')+'" data-f="'+x.k+'">'+esc(x.t)+'<b>'+ar(cnt(x.k))+'</b></button>').join('');
+  const q=phNorm($('pmQ').value).join(' ');
+  const L=PM.list.filter(t=>(!PM_F||t.p[PM_F])&&(!q||phNorm(t.name).join(' ').indexOf(q)>-1||t.civil.indexOf(q)>-1))
+    .sort((a,b)=>(b.active-a.active));
+  $('pmWrap').innerHTML=L.length?L.map(t=>'<div class="pmc'+(t.active?'':' off')+'" data-c="'+esc(t.civil)+'"><div class="pmh"><b>'+esc(t.name||t.civil)+'</b><small>'+
+      (t.fixed?'صاحب الصلاحيات':!t.active?'حساب موقوف':esc(t.job||''))+'</small></div>'+
+      PM.perms.map(x=>'<div class="pmr"><span>'+esc(x.t)+'<small>'+esc(x.d)+'</small></span><button class="sw" type="button" role="switch" aria-checked="'+(t.p[x.k]?'true':'false')+'" aria-label="'+esc(x.t+': '+t.name)+'" data-k="'+x.k+'"'+(t.fixed?' disabled':'')+'></button></div>').join('')+
+    '</div>').join(''):'<div class="empty">لا يوجد معلمون بهذا البحث.</div>';
+}
+$('pmChips').onclick=e=>{ const b=e.target.closest('[data-f]'); if(!b) return; PM_F=b.dataset.f; pmRender(); };
+$('pmQ').oninput=()=>pmRender();
+$('pmWrap').onclick=async e=>{
+  const b=e.target.closest('.sw'); if(!b||b.disabled||b.classList.contains('busy')) return;
+  const civ=b.closest('.pmc').dataset.c, k=b.dataset.k, t=PM.list.find(x=>x.civil===civ); if(!t) return;
+  const on=!t.p[k]; t.p[k]=on; b.setAttribute('aria-checked',on?'true':'false'); b.classList.add('busy');
+  try{ await call('setPermission',S.token,civ,k,on); toast((on?'تم منح ':'تم سحب ')+'«'+(PM.perms.find(x=>x.k===k)||{}).t+'» '+(on?'لـ':'من ')+t.name); }
+  catch(err){ t.p[k]=!on; handleErr(err); }
+  b.classList.remove('busy'); pmRender();
+};
 function ntAbsText(x){
   if(x.full) return 'تغيّب عن المدرسة يومًا كاملًا';
   const p=x.periods.map(n=>ar(n)).join('، ');
@@ -2619,7 +2686,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){ window.addEventL
   else if(ios) $('osAnd').classList.add('hidden');
   else if(and) $('osIos').classList.add('hidden');
 
-  let t=null; try{ t=sessionStorage.getItem('absToken'); S.name=sessionStorage.getItem('absName')||''; S.civil=sessionStorage.getItem('absCivil')||''; S.canLog=sessionStorage.getItem('absLog')!=='0'; S.canStats=sessionStorage.getItem('absStats')==='1'; S.admin=sessionStorage.getItem('absAdmin')==='1'; S.viewAs=sessionStorage.getItem('absViewAs')||''; S.notify=sessionStorage.getItem('absNotify')==='1'; S.marksAll=sessionStorage.getItem('absMkAll')==='1'; }catch(e){}
+  let t=null; try{ t=sessionStorage.getItem('absToken'); S.name=sessionStorage.getItem('absName')||''; S.civil=sessionStorage.getItem('absCivil')||''; S.canLog=sessionStorage.getItem('absLog')!=='0'; S.canStats=sessionStorage.getItem('absStats')==='1'; S.admin=sessionStorage.getItem('absAdmin')==='1'; S.viewAs=sessionStorage.getItem('absViewAs')||''; S.notify=sessionStorage.getItem('absNotify')==='1'; S.marksAll=sessionStorage.getItem('absMkAll')==='1'; S.permAdmin=sessionStorage.getItem('absPerm')==='1'; }catch(e){}
   let prof=null; try{ prof=JSON.parse(lget('absProfile')||'null'); }catch(e){ prof=null; }
   const remembered=!!lget('absRemember');
   const muscatToday=()=>new Date(Date.now()+240*60000).toISOString().slice(0,10);
@@ -2627,12 +2694,12 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){ window.addEventL
   const instant=()=>{
     if(!prof) return false;
     S.name=S.name||prof.name; S.civil=S.civil||prof.civil; S.job=prof.job; S.fileNo=prof.fileNo;
-    if(!t){ S.canLog=prof.canLog; S.canStats=prof.canStats; S.admin=prof.admin===true; S.notify=prof.notify===true; S.marksAll=prof.marksAll===true; }
+    if(!t){ S.canLog=prof.canLog; S.canStats=prof.canStats; S.admin=prof.admin===true; S.notify=prof.notify===true; S.marksAll=prof.marksAll===true; S.permAdmin=prof.permAdmin===true; }
     S.classes=prof.classes||[]; S.today=muscatToday();
     startApp(); return true;
   };
   const afterRestore=()=>{ S.restoring=false; fillGrades(); fillLogGrades(); renderMe(); if(!SYS) loadMe();
-    $('goLog').classList.toggle('hidden',!S.canLog); $('goStats').classList.toggle('hidden',!S.canStats); $('goNotify').classList.toggle('hidden',!S.notify);
+    $('goLog').classList.toggle('hidden',!S.canLog); $('goStats').classList.toggle('hidden',!S.canStats); $('goNotify').classList.toggle('hidden',!S.notify); $('goPerm').classList.toggle('hidden',!S.permAdmin);
     vaSync(); };   // خانة «عرض صفحة معلم» تظهر بعد التحقق من الصلاحية من الخادم
   const backToLogin=(m)=>{ S.restoring=false; READY=null; logoutLocal(); if(m) $('loginErr').textContent=m; };
 
