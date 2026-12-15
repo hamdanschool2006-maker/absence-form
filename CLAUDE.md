@@ -132,3 +132,5 @@
 - إذا غيّرت `API_URL` فغيّره في `index.html` و`moe.js` و`moe-marks.js` معًا.
 - لا تضع بيانات طلاب أو كلمات مرور في المستودع؛ هو عام على GitHub Pages.
 - التذييل: «تصميم أ. عبدالله الشكيلي — أخصائي أنظمة مدرسية».
+
+- `noSys`: returned by `startSession_` when the «الوظيفة» column in «حسابات_الأنظمة» contains «أجر يومي». The client hides the «الأنظمة» tile (`goSys`) via `S.noSys` (stored as `absNoSys` and in `absProfile`).
