@@ -1243,6 +1243,8 @@ $('goNotify').onclick=()=>{ if(!S.notify) return; ntInit(); show('notifyView'); 
 var PM=null, PM_SEL='', PM_DRAFT={}, PM_ALLV=null;
 const PM_T={admin:'عرض صفحة معلم',moveMarks:'النقل التلقائي'};                 // عمود «المشرفين» في الورقة
 const pmT=x=>PM_T[x.k]||x.t;
+const PM_D={moveMarks:'نقل غياب الطلاب، واستبانات الطلاب وأولياء الأمور، والدرجات إلى البوابة التعليمية'};   // الوصف يظهر فورًا قبل نشر الخادم
+const pmD=x=>PM_D[x.k]||x.d;
 $('goPerm').onclick=()=>{ if(!S.permAdmin) return; PM_SEL=''; PM_DRAFT={}; $('pmQ').value=''; pmAllShow(false); show('permView'); pmLoad(); };
 async function pmLoad(){
   $('pmRes').innerHTML=PM?'':'<div class="pmhint">جارٍ التحميل…</div>'; $('pmCard').innerHTML='';
@@ -1274,7 +1276,7 @@ function pmRender(){
   $('pmCard').innerHTML='<div class="pmbox" data-c="'+esc(t.civil)+'"><div class="pmh"><b>'+esc(t.name||t.civil)+'</b><small>'+
       (t.fixed?'صاحب الصلاحيات':!t.active?'حساب موقوف':esc(t.job||''))+'</small></div>'+
       PM.perms.map(x=>{ const v=x.k in PM_DRAFT?PM_DRAFT[x.k]:!!t.p[x.k];
-        return '<div class="pmr'+(x.k in PM_DRAFT?' chg':'')+'"><span>'+esc(pmT(x))+'<small>'+esc(x.d)+'</small></span><button class="sw" type="button" role="switch" aria-checked="'+(v?'true':'false')+'" aria-label="'+esc(pmT(x)+': '+t.name)+'" data-k="'+x.k+'"'+(t.fixed?' disabled':'')+'></button></div>'; }).join('')+
+        return '<div class="pmr'+(x.k in PM_DRAFT?' chg':'')+'"><span>'+esc(pmT(x))+'<small>'+esc(pmD(x))+'</small></span><button class="sw" type="button" role="switch" aria-checked="'+(v?'true':'false')+'" aria-label="'+esc(pmT(x)+': '+t.name)+'" data-k="'+x.k+'"'+(t.fixed?' disabled':'')+'></button></div>'; }).join('')+
       (t.fixed?'':'<div class="pmacts"><button class="btn" id="pmSave" type="button"'+(nChg?'':' disabled')+'>حفظ'+(nChg?' ('+ar(nChg)+')':'')+'</button><button class="pmcancel" id="pmCancel" type="button"'+(nChg?'':' disabled')+'>إلغاء</button></div>')+'</div>';
 }
 $('pmQ').oninput=()=>{ PM_SEL=''; PM_DRAFT={}; pmAllShow(false); pmRender(); };
