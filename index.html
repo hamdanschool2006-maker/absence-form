@@ -215,6 +215,17 @@ html[data-skin="night"] .exg button[aria-selected="true"]{color:#1a1406}
 .ear .ab[aria-pressed="true"]{background:var(--maroon);border-color:var(--maroon);color:#fff}
 html[data-skin="night"] .ear .ab[aria-pressed="true"]{color:#1a1406}
 .ear input{width:100%;margin-top:6px;border:1px solid var(--border);background:var(--field);color:var(--ink);border-radius:10px;padding:6px 10px;font:inherit;font-size:14px}
+.elg{background:var(--card);border-radius:16px;padding:10px 14px;margin-bottom:10px;box-shadow:0 3px 12px rgba(90,70,40,.05)}
+.elg .hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.elg .hd b{font-size:16.5px;line-height:1.4}
+.elg .hd em{flex:none;font-style:normal;font-size:13px;font-weight:700;border-radius:8px;padding:1px 9px;background:var(--maroon-soft);color:var(--maroon)}
+.elg .hd em.z{background:#dff1e8;color:#0f6b47}
+html[data-skin="night"] .elg .hd em.z{background:#1f3a33;color:#9fe0c0}
+.elg>small{display:block;color:var(--muted);font-size:13px;margin-bottom:4px}
+.elr{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid var(--border);font-size:15px;line-height:1.45}
+.elr .sc{flex:none;min-width:54px;font-weight:700;color:var(--maroon);font-size:13.5px}
+.elr .nm{flex:1;min-width:0}
+.elr .nm small{display:block;color:var(--muted);font-size:12.5px}
 /* إدارة الصلاحيات */
 .pmtop{display:flex;gap:8px;margin-bottom:10px}
 .pmtop .ctl{flex:1;min-width:0}
@@ -585,7 +596,7 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
       </button>
       <button class="tile" id="goExam">
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 15l2.5 2.5L16 13"/></svg></span>
-        <b>الامتحانات</b><small>جدول امتحانات نهاية الفصل بالأيام والأوقات</small>
+        <b>الامتحانات</b><small>جدول الامتحانات، وسجل الغياب عن الامتحانات</small>
       </button>
       <button class="tile" id="goTT">
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M9 9v12M3 15h18"/></svg></span>
@@ -707,11 +718,25 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
   <!-- الامتحانات: الجدول ثابت هنا (EXAMS)، ورصد الغياب (getExamAbs / saveExamAbs) لمن له صلاحية examAbs -->
   <section id="examView" class="hidden">
     <h2 class="title">الامتحانات</h2>
+    <button class="svc" id="goExTT" type="button"><span class="n">١</span><b>جدول الامتحانات<small>امتحانات نهاية الفصل بالأيام والأوقات لكل صف</small></b></button>
+    <button class="svc" id="goExLog" type="button"><span class="n">٢</span><b>سجل الغياب عن الامتحانات<small>الطلاب الغائبون في كل امتحان مع الملاحظات</small></b></button>
+    <button class="back" data-home>› رجوع للخلف</button>
+  </section>
+  <section id="examTTView" class="hidden">
+    <h2 class="title">جدول الامتحانات</h2>
     <div class="who">جدول امتحانات الفصل الدراسي الأول (الدور الأول) ٢٠٢٦/٢٠٢٧ — توقيت الفترة الصباحية</div>
     <div class="exg" id="exTabs" role="tablist"></div>
     <div id="exNext"></div>
     <div id="exList"></div>
-    <button class="back" data-home>› رجوع للخلف</button>
+    <button class="back" id="exTTBack">› رجوع للخلف</button>
+  </section>
+  <section id="examLogView" class="hidden">
+    <h2 class="title">سجل الغياب عن الامتحانات</h2>
+    <div class="exg" id="elTabs" role="tablist"></div>
+    <input class="ctl" id="elQ" type="search" placeholder="ابحث باسم الطالب" autocomplete="off" style="margin-bottom:10px">
+    <div id="elSum"></div>
+    <div id="elWrap"><div class="empty">جارٍ التحميل…</div></div>
+    <button class="back" id="elBack">› رجوع للخلف</button>
   </section>
   <section id="examAbsView" class="hidden">
     <h2 class="title" id="eaTitle">رصد غياب الامتحان</h2>
@@ -1031,7 +1056,7 @@ async function doLogin(){
 }
 $('loginBtn').onclick=doLogin;
 $('pass').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
-const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','eduView','ttView','myTTView','genTTView','rosterView','phoneView','reportView','notifyView','marksView','marksEntryView','calView','permView','examView','examAbsView'];
+const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','eduView','ttView','myTTView','genTTView','rosterView','phoneView','reportView','notifyView','marksView','marksEntryView','calView','permView','examView','examTTView','examLogView','examAbsView'];
 function show(v){ VIEWS.forEach(x=>$(x).classList.toggle('hidden',x!==v)); window.scrollTo(0,0); navSync(v); if(v==='homeView'){ try{ mkGate(); }catch(e){} try{ calBanner(); }catch(e){} } }
 /* زر الرجوع في الهاتف (أو إيماءة الرجوع): يعود داخل البوابة خطوة للخلف بدل الخروج منها */
 let NAV_GUARD=false, NAV_IGNORE=false, NAV_POP=false;
@@ -1259,7 +1284,9 @@ function exTabDefault(){
   try{ const v=localStorage.getItem('absExTab'); if(EXAMS[v]) return v; }catch(e){}
   return '78';
 }
-$('goExam').onclick=()=>{ EX_TAB=EX_TAB||exTabDefault(); show('examView'); exRender(); };
+$('goExam').onclick=()=>show('examView');
+$('goExTT').onclick=()=>{ EX_TAB=EX_TAB||exTabDefault(); show('examTTView'); exRender(); };
+$('exTTBack').onclick=()=>show('examView');
 $('exTabs').onclick=e=>{ const b=e.target.closest('[data-t]'); if(!b) return; EX_TAB=b.dataset.t; try{ localStorage.setItem('absExTab',EX_TAB); }catch(e){} exRender(); };
 function exRender(){
   const T=EXAMS[EX_TAB], today=exToday();
@@ -1318,7 +1345,7 @@ function eaRender(){
   $('eaWrap').innerHTML=(st?'<div class="pmhint">رُصد بواسطة '+esc(st.by)+' · '+esc(st.at)+'</div>':'')+EA.students.map(s=>{ const c=EA.cur[s.id];
     return '<div class="ear'+(c.abs?' abs':'')+'" data-id="'+esc(s.id)+'"><div class="top"><small>'+ar(s.m)+'</small><span class="nm">'+esc(s.name)+'</span>'+
       '<button type="button" class="ab" aria-pressed="'+c.abs+'">'+(c.abs?'غائب':'حاضر')+'</button></div>'+
-      '<input type="text" maxlength="300" placeholder="ملاحظة (اختياري)" value="'+esc(c.note)+'" aria-label="ملاحظة: '+esc(s.name)+'"></div>'; }).join('');
+      '<input type="text" maxlength="300" placeholder="ملاحظة (اختياري)" value="'+esc(c.note)+'" aria-label="ملاحظة: '+esc(s.name)+'"'+(c.abs?'':' hidden')+'></div>'; }).join('');
   $('eaBar').classList.remove('hidden'); eaCount();
 }
 function eaCount(){
@@ -1330,21 +1357,63 @@ function eaLeaveOk(){ return !EA.dirty||confirm('لم تحفظ غياب هذه �
 $('eaGrades').onclick=e=>{ const b=e.target.closest('[data-g]'); if(!b||b.dataset.g===EA.grade||!eaLeaveOk()) return; EA.grade=b.dataset.g; EA.sec=''; EA.dirty=false; EA.status={}; eaHead(); eaLoad(); };
 $('eaSecs').onclick=e=>{ const b=e.target.closest('[data-s]'); if(!b||b.dataset.s===EA.sec||!eaLeaveOk()) return; EA.sec=b.dataset.s; EA.dirty=false; eaHead(); eaLoad(); };
 $('eaWrap').onclick=e=>{ const b=e.target.closest('.ab'); if(!b) return; const row=b.closest('.ear'), c=EA.cur[row.dataset.id];
-  c.abs=!c.abs; EA.dirty=true; row.classList.toggle('abs',c.abs); b.setAttribute('aria-pressed',String(c.abs)); b.textContent=c.abs?'غائب':'حاضر'; eaCount(); };
+  c.abs=!c.abs; EA.dirty=true; row.classList.toggle('abs',c.abs); row.querySelector('input').hidden=!c.abs; b.setAttribute('aria-pressed',String(c.abs)); b.textContent=c.abs?'غائب':'حاضر'; eaCount(); };
 $('eaWrap').oninput=e=>{ const row=e.target.closest('.ear'); if(!row||e.target.tagName!=='INPUT') return; EA.cur[row.dataset.id].note=e.target.value; if(!EA.dirty){ EA.dirty=true; eaCount(); } };
 $('eaSave').onclick=async()=>{
   if(S.viewAs){ toast('عرض صفحة معلم للاطلاع فقط.',true); return; }
   const x=eaExam(), b=$('eaSave'); b.disabled=true; b.textContent='جارٍ الحفظ…';
   try{
     const r=await call('saveExamAbs',S.token,{date:EA.d,subj:x[1],grade:EA.grade,section:EA.sec,
-      items:EA.students.map(s=>({id:s.id,abs:EA.cur[s.id].abs,note:EA.cur[s.id].note.trim()}))});
+      items:EA.students.filter(s=>EA.cur[s.id].abs).map(s=>({id:s.id,abs:true,note:EA.cur[s.id].note.trim()}))});
     EA.status[EA.sec]={abs:r.abs,n:r.n,by:r.by,at:r.at}; EA.dirty=false;
     toast('تم حفظ غياب '+EA.grade+' '+EA.sec+' — الغائبون: '+ar(r.abs));
     eaHead(); eaRender();
   }catch(err){ handleErr(err); }
   b.disabled=false; eaCount();
 };
-$('eaBack').onclick=()=>{ if(!eaLeaveOk()) return; EA.dirty=false; show('examView'); exRender(); };
+$('eaBack').onclick=()=>{ if(!eaLeaveOk()) return; EA.dirty=false; show('examTTView'); exRender(); };
+/* سجل الغياب عن الامتحانات (getExamAbsLog، لكل المعلمين): مجمّع حسب الامتحان والصف */
+const EL={data:null,g:'',seq:0};
+const EL_G=['السابع','الثامن','التاسع','العاشر'];
+$('goExLog').onclick=()=>{ show('examLogView'); elLoad(); };
+$('elBack').onclick=()=>show('examView');
+$('elTabs').onclick=e=>{ const b=e.target.closest('[data-g]'); if(!b) return; EL.g=b.dataset.g; elRender(); };
+$('elQ').oninput=()=>elRender();
+async function elLoad(){
+  const my=++EL.seq; if(!EL.data) $('elWrap').innerHTML='<div class="empty">جارٍ التحميل…</div>'; else elRender();
+  try{ const r=await call('getExamAbsLog',S.token); if(my!==EL.seq) return; EL.data=r; elRender(); }
+  catch(e){ if(!EL.data) $('elWrap').innerHTML='<div class="empty">'+esc(msg(e))+'</div>'; handleErr(e); }
+}
+function elRender(){
+  $('elTabs').innerHTML=['',...EL_G].map(g=>'<button type="button" role="tab" data-g="'+g+'" aria-selected="'+(g===EL.g)+'">'+(g||'الكل')+'</button>').join('');
+  if(!EL.data) return;
+  const q=phNorm($('elQ').value).join(' '), st=EL.data.status||{}, groups=[];
+  // كل امتحان لكل صف بترتيب التاريخ ثم الصف
+  EL_G.forEach(g=>{ if(EL.g&&EL.g!==g) return;
+    const T=Object.values(EXAMS).find(t=>t.g.indexOf(g)>-1); if(!T) return;
+    T.l.forEach(x=>{
+      const pre=x[0]+'|'+x[1]+'|'+g+'|';
+      const abs=EL.data.list.filter(r=>r.d===x[0]&&r.subj===x[1]&&r.grade===g);
+      const secs=new Set(Object.keys(st).filter(k=>k.indexOf(pre)===0).map(k=>k.slice(pre.length)));
+      abs.forEach(r=>secs.add(r.sec));
+      if(!secs.size) return;
+      const shown=q?abs.filter(r=>phNorm(r.name).join(' ').indexOf(q)>-1):abs;
+      if(q&&!shown.length) return;
+      groups.push({x,g,abs,shown,secs});
+    });
+  });
+  groups.sort((a,b)=>a.x[0]<b.x[0]?-1:a.x[0]>b.x[0]?1:EL_G.indexOf(a.g)-EL_G.indexOf(b.g));
+  const tot=groups.reduce((n,G)=>n+G.shown.length,0);
+  $('elSum').innerHTML=groups.length?'<div class="pmhint">'+(q?'النتائج: ':'مجموع حالات الغياب: ')+ar(tot)+'</div>':'';
+  if(!groups.length){ $('elWrap').innerHTML='<div class="empty">'+(q?'لا يوجد طالب غائب بهذا الاسم.':'لم يُرصد غياب في الامتحانات بعد.')+'</div>'; return; }
+  const nSec=g=>{ const c=(S.classes||[]).find(c=>c.grade===g); return c?c.sections.length:0; };
+  $('elWrap').innerHTML=groups.map(G=>{
+    const rows=G.shown.slice().sort((a,b)=>Number(a.sec)-Number(b.sec)||Number(a.m)-Number(b.m));
+    return '<div class="elg"><div class="hd"><b>'+esc(G.x[1])+' — '+G.g+'</b><em'+(G.abs.length?'':' class="z"')+'>'+(G.abs.length?'غائب '+ar(G.abs.length):'لا غياب')+'</em></div>'+
+      '<small>'+exDay(G.x[0])+' '+exDM(G.x[0])+' · رُصدت '+ar(G.secs.size)+(nSec(G.g)?' من '+ar(nSec(G.g)):'')+' شعب</small>'+
+      rows.map(r=>'<div class="elr"><span class="sc">شعبة '+ar(r.sec)+'</span><span class="nm">'+esc(r.name)+(r.note?'<small>'+esc(r.note)+'</small>':'')+'</span></div>').join('')+'</div>';
+  }).join('');
+}
 
 // كل المعلمين: صلاحية واحدة تُفتح أو تُغلق للجميع (setPermissionAll)
 function pmAllShow(v){ $('pmAll').classList.toggle('hidden',!v); $('pmAllBtn').setAttribute('aria-expanded',v?'true':'false');
