@@ -1277,7 +1277,7 @@ function exRender(){
     prev=x[0];
     const cls=x[0]===today?' today':x[0]<today?' past':'';
     h+='<div class="exc'+cls+'"><div class="exd"><small>'+exDay(x[0])+'</small><b>'+ar(exD(x[0]).getUTCDate())+'</b><small>'+EX_MON[exD(x[0]).getUTCMonth()]+'</small></div>'+
-      '<div class="exm"><b>'+esc(x[1])+(x[0]===today?'<i>اليوم</i>':'')+'</b><small>'+ar(x[3])+' – '+ar(x[4])+' · '+esc(x[2])+'</small></div>'+
+      '<div class="exm"><b>'+esc(x[1])+(x[0]===today?'<i>اليوم</i>':'')+'</b><small>من '+ar(x[3])+' إلى '+ar(x[4])+' · '+esc(x[2])+'</small></div>'+
       (S.examAbs&&!S.viewAs?'<button class="exa" type="button" data-d="'+x[0]+'">رصد<br>الغياب</button>':'')+'</div>';
   });
   $('exList').innerHTML=h;
