@@ -1,0 +1,685 @@
+// ==UserScript==
+// @name         فحص العبارات الوصفية — الاعتماد الداخلي
+// @namespace    hamdan-school
+// @version      2.1
+// @description  يفحص المواد في صفحة الاعتماد الداخلي لصف واحد أو لكل الصفوف، يعتمد المكتمل، ويعدّ الطلبة الناقصة عباراتهم لكل شعبة
+// @match        https://moe.gov.om/SMS/ExamsUI/examsadministration/SchoolInternalApproval.aspx*
+// @match        http://re.moe.gov.om/ReportEngine/*
+// @match        https://re.moe.gov.om/ReportEngine/*
+// @match        http://Re.moe.gov.om/ReportEngine/*
+// @grant        none
+// @run-at       document-idle
+// ==/UserScript==
+
+(function () {
+  'use strict';
+  var WIN = 'hmdRpt';
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function T(e) { return (e && (e.innerText || e.textContent || e.value) || '').replace(/\s+/g, ' ').trim(); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  /* =====================================================================
+     Part 1: runs inside the report window opened by the tool.
+     Reads every page of the report and sends back counts per section.
+     ===================================================================== */
+  if (/re\.moe\.gov\.om$/i.test(location.hostname)) {
+    if (window.name !== WIN || !window.opener) return; // normal manual viewing: do nothing
+    var fileId = new URLSearchParams(location.search).get('FileID') || '';
+
+    function docsOf(d) {
+      var out = [d];
+      [].forEach.call(d.querySelectorAll('iframe,frame'), function (f) { try { if (f.contentDocument) out = out.concat(docsOf(f.contentDocument)); } catch (e) {} });
+      return out;
+    }
+    function texts() {
+      var out = [];
+      docsOf(document).forEach(function (dd) {
+        if (!dd.body) return;
+        var w = dd.createTreeWalker(dd.body, NodeFilter.SHOW_TEXT), n;
+        while ((n = w.nextNode())) {
+          var p = n.parentNode && n.parentNode.nodeName;
+          if (p === 'SCRIPT' || p === 'STYLE' || p === 'OPTION') continue;
+          var t = n.nodeValue.replace(/\s+/g, ' ').trim();
+          if (t) out.push(t);
+        }
+      });
+      return out;
+    }
+    function findNext() {
+      var all = [];
+      docsOf(document).forEach(function (dd) { all = all.concat([].slice.call(dd.querySelectorAll('[title],[alt],[aria-label]'))); });
+      return all.filter(function (e) {
+        var s = (e.getAttribute('title') || '') + ' ' + (e.getAttribute('alt') || '') + ' ' + (e.getAttribute('aria-label') || '');
+        return /next page|الصفحة التالية/i.test(s) && !/disabled/i.test((e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className) || '');
+      })[0];
+    }
+    var JUNK = /طبع|بواسطة|المستخدم|حقوق|صفحة|رقم الصفحة|وزارة|سلطنة|المديري|محافظ|التاريخ|الساعة|العام الدراس|كشف|الفصل الدراس|الاختبار|المادة|الصف|Main Report|SAP|Crystal/i;
+    function rowsOf(items, seen, counts) {
+      var start = -1, k;
+      for (k = 0; k < items.length; k++) if (items[k].indexOf('اسم الطالب') >= 0 || /^الشعب/.test(items[k])) start = k + 1;
+      if (start < 0) return;
+      var pend = null, last = null;
+      for (k = start; k < items.length; k++) {
+        var x = items[k];
+        if (/^الشعب|^اسم الطالب/.test(x)) continue;
+        if (/^\d{1,2}$/.test(x)) { if (last && last.open) { last.sec = x; last.open = false; add(last); } else pend = x; continue; }
+        if (/[؀-ۿ]/.test(x) && x.split(' ').length >= 2 && x.length < 70 && !JUNK.test(x)) {
+          last = { name: x, sec: pend || '', open: !pend }; pend = null;
+          if (!last.open) add(last);
+        }
+      }
+      function add(r) { var key = r.name + '|' + r.sec; if (seen[key]) return; seen[key] = 1; counts[r.sec] = (counts[r.sec] || 0) + 1; }
+    }
+    (async function () {
+      var t0 = Date.now();
+      while (Date.now() - t0 < 45000) { await sleep(700); if (/اسم الطالب/.test(texts().join(' '))) break; }
+      var seen = {}, counts = {}, last = '', first = null, pages = 0;
+      for (var pg = 0; pg < 60; pg++) {
+        await sleep(800);
+        var items = texts(), sig = items.join('|');
+        if (!items.length || sig === last) break;
+        if (!first) first = items.slice(0, 300);
+        last = sig; pages++;
+        rowsOf(items, seen, counts);
+        var nx = findNext();
+        if (!nx) break;
+        (nx.closest('a,button,[onclick]') || nx).click();
+        var t1 = Date.now();
+        while (Date.now() - t1 < 12000) { await sleep(500); if (texts().join('|') !== last) break; }
+      }
+      var total = Object.keys(counts).reduce(function (a, k) { return a + counts[k]; }, 0);
+      window.opener.postMessage({ hmd: 'report', fileId: fileId, counts: counts, total: total, pages: pages, sample: total ? null : first }, '*');
+      setTimeout(function () { try { window.close(); } catch (e) {} }, 20000);
+    })();
+    return;
+  }
+
+  /* =====================================================================
+     Part 2: runs on the ministry approval page. Adds the floating icon.
+     ===================================================================== */
+  var RED = '#7b1c26', CREAM = '#fbf5ea', BD = '#ecdcc0', GREEN = '#1e7d34', MISS = '#b3261e', AMBER = '#b07a00';
+  var SKEY = 'hmdBatchV1';
+  var NOTE1 = 'الأرقام الحمراء: عدد الطلبة الذين لم يتم إدخال عبارات وصفية لهم.';
+  var NOTE2 = 'علامة ✓: الشعبة مكتملة (تم إدخال العبارات الوصفية لجميع طلبتها).';
+  var LBL = { wait: ['—', '#999'], run: ['جارٍ الفحص…', AMBER], missing: ['', MISS], done: ['تم اعتمادها ✓', GREEN], already: ['تم اعتمادها ✓', GREEN], manual: ['تحتاج إجراء يدوي', AMBER], error: ['خطأ', MISS] };
+
+  function load() { try { return JSON.parse(sessionStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } }
+  function save(st) { try { sessionStorage.setItem(SKEY, JSON.stringify(st)); } catch (e) {} }
+  function clearState() { try { sessionStorage.removeItem(SKEY); } catch (e) {} }
+  var leaving = false;
+  window.addEventListener('beforeunload', function () { leaving = true; });
+
+  function norm(t) { return String(t || '').replace(/\s+/g, ' ').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim(); }
+  function selEl(label) {
+    var tds = document.querySelectorAll('td,th');
+    for (var i = 0; i < tds.length; i++) {
+      if (T(tds[i]) === label) {
+        var n = tds[i].nextElementSibling, s = n && n.querySelector('select');
+        if (s) return s;
+      }
+    }
+    return null;
+  }
+  function sel(label) { var s = selEl(label); return s && s.selectedIndex >= 0 ? T(s.options[s.selectedIndex]) : ''; }
+  function setByText(s, text) {
+    for (var i = 0; i < s.options.length; i++) {
+      if (norm(T(s.options[i])) === norm(text)) {
+        if (s.selectedIndex === i) return 'same';
+        s.selectedIndex = i;
+        s.dispatchEvent(new Event('change', { bubbles: true }));
+        return 'changed';
+      }
+    }
+    return 'missing';
+  }
+  function gradeOptions() {
+    var s = selEl('الصف');
+    if (!s) return [];
+    return [].slice.call(s.options).filter(function (o) {
+      var t = T(o);
+      return t && o.value !== '' && o.value !== '-1' && !/اختر|^-+$|الكل/.test(t);
+    }).map(function (o) { return T(o); });
+  }
+  function showBtn() {
+    return document.getElementById('ctl00_applicationPageContentPlaceHolder_btnShow') ||
+      [].slice.call(document.querySelectorAll('input,button,a')).filter(function (e) { return T(e) === 'عرض'; })[0];
+  }
+  function readSubjects() {
+    return [].slice.call(document.querySelectorAll('a[SbjGrdTrmExmID]')).map(function (a) {
+      var tr = a.closest('tr'), cells = tr ? [].slice.call(tr.cells) : [];
+      var m = (a.getAttribute('onclick') || '').match(/CallClient\(\s*['"]([^'"]+)['"]/);
+      var pending = T(a) === 'اعتمد النتيجة' && a.getAttribute('Approved') !== '1';
+      return { name: cells.length ? T(cells[0]) : 'مادة', arg: m ? m[1] : null, pending: pending, status: pending ? 'wait' : 'already', counts: {}, total: 0, msgs: [] };
+    });
+  }
+
+  // ---------- talking to the server ----------
+  var rptWin = null, DIAG = [];
+  function callback(arg) {
+    return new Promise(function (resolve, reject) {
+      var fin = false, tm = setTimeout(function () { if (!fin) { fin = true; reject(new Error('انتهت مهلة ردّ الموقع')); } }, 60000);
+      WebForm_DoCallback('__Page', arg,
+        function (v) { if (!fin) { fin = true; clearTimeout(tm); resolve(String(v)); } }, '',
+        function (e) { if (!fin) { fin = true; clearTimeout(tm); reject(new Error('خطأ من الموقع: ' + e)); } }, true);
+    });
+  }
+  function waitReport(fileId) {
+    return new Promise(function (resolve, reject) {
+      var tm = setTimeout(function () { window.removeEventListener('message', on); reject(new Error('لم يصل ردّ من نافذة التقرير')); }, 90000);
+      function on(ev) {
+        var d = ev.data;
+        if (!d || d.hmd !== 'report' || d.fileId !== fileId) return;
+        clearTimeout(tm); window.removeEventListener('message', on); resolve(d);
+      }
+      window.addEventListener('message', on);
+    });
+  }
+  var KINDS = { MarksNotFound: '', NoCommitteeFound: 'قرار لجنة الضوابط غير محدد لبعض الطلبة', NoLearningPlanFound: 'لم تُدخل خطة علاجية لبعض الطلبة' };
+
+  async function check(s) {
+    var d = { subject: s.name };
+    if (DIAG.length < 6) DIAG.push(d);
+    if (!s.arg) { s.status = 'error'; s.msgs.push('لم أجد رقم المادة'); return; }
+    var v = await callback(s.arg);
+    d.callback = v.slice(0, 600);
+    var kind = v.split('_')[0];
+    if (KINDS.hasOwnProperty(kind)) {
+      if (KINDS[kind]) s.msgs.push(KINDS[kind]);
+      var url = v.substring(kind.length + 1);
+      var fileId = new URL(url, location.href).searchParams.get('FileID') || '';
+      var w = null;
+      try { w = window.open(url, WIN, 'width=520,height=420,left=0,top=0'); } catch (e) {}
+      try { window.focus(); } catch (e) {}
+      if (!w) { var err = new Error('blocked'); err.blocked = true; throw err; }
+      rptWin = w;
+      var r = await waitReport(fileId);
+      d.pages = r.pages; d.sample = r.sample;
+      s.counts = r.counts; s.total = r.total;
+      s.status = r.total ? 'missing' : 'error';
+      if (!r.total) s.msgs.push('فُتح التقرير لكن لم أستطع عدّ الطلبة');
+      return;
+    }
+    if (kind === 'ExternallyApproved') { s.status = 'already'; return; }
+    if (kind === 'ViewReductionDetails') { s.status = 'manual'; s.msgs.push('تفاصيل التخفيض — اعتمدها يدويًا'); return; }
+    if (/^(IntegrationErrorWithWorkFlow|NotApprovedResults|ExternalApprovalRequest)$/.test(kind)) { s.status = 'manual'; s.msgs.push(v.split('_').slice(1).join('_') || kind); return; }
+    if (/<table/i.test(v)) {
+      s.status = 'done';
+      var g = document.getElementById('ctl00_applicationPageContentPlaceHolder_schoolApprovalsGridView');
+      if (g) { try { g.parentNode.innerHTML = v; } catch (e) {} }
+      return;
+    }
+    s.status = 'manual'; s.msgs.push(v.slice(0, 200));
+  }
+  async function runSubjects(subjects, onUpdate) {
+    for (var i = 0; i < subjects.length; i++) {
+      var s = subjects[i];
+      if (!s.pending || s.status === 'done' || s.status === 'already' || s.status === 'missing') continue;
+      s.status = 'run'; s.counts = {}; s.total = 0; s.msgs = []; onUpdate();
+      try { await check(s); }
+      catch (e) {
+        if (e && e.blocked) { s.status = 'wait'; onUpdate(); throw e; }
+        s.status = 'error'; s.msgs.push(String(e.message || e));
+      }
+      onUpdate();
+      await sleep(400);
+    }
+  }
+  function closeReport() { try { if (rptWin && !rptWin.closed) rptWin.close(); } catch (e) {} }
+
+  // ---------- view model ----------
+  // view = { results: [{grade, subjects, error}], current: entry|null, mode: 'idle'|'single'|'batch'|'paused'|'done', progress: '' }
+  var view = { results: [], current: null, mode: 'idle', progress: '', multi: false };
+
+  function secKeys(subjects) {
+    var k = {};
+    subjects.forEach(function (s) { Object.keys(s.counts || {}).forEach(function (x) { if (/^\d+$/.test(x)) k[x] = 1; }); });
+    return Object.keys(k).sort(function (a, b) { return a - b; });
+  }
+  function rowLabel(s) { return LBL[s.status][0] + (s.msgs && s.msgs.length && (s.status === 'manual' || s.status === 'error') ? ' — ' + s.msgs.join(' | ') : ''); }
+  function finishedRows(e) { return e.subjects.filter(function (s) { return s.status !== 'wait' && s.status !== 'run'; }); }
+
+  function gradeTable(e) {
+    if (e.error) return '<div style="padding:10px;border:1px solid ' + BD + ';color:' + MISS + ';font-weight:bold">' + esc(e.error) + '</div>';
+    var rows = finishedRows(e), keys = secKeys(e.subjects);
+    if (!rows.length) return '<div style="padding:8px 0;color:#777">' + (e.subjects.length ? 'لم يكتمل فحص أي مادة بعد.' : 'لا توجد مواد لهذا الصف.') + '</div>';
+    var th = 'padding:7px 8px;border:1px solid ' + BD + ';background:' + RED + ';color:#fff;font-size:13px;white-space:nowrap';
+    var td = 'padding:7px 8px;border:1px solid ' + BD + ';text-align:center;font-size:14px;font-variant-numeric:tabular-nums';
+    var span = Math.max(keys.length, 1);
+    var h = '<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;background:#fff"><tr><th style="' + th + '">المادة</th>' +
+      (keys.length ? keys.map(function (k) { return '<th style="' + th + '">شعبة ' + esc(k) + '</th>'; }).join('') : '<th style="' + th + '">الحالة</th>') + '</tr>';
+    var colTot = {}, anyMiss = false;
+    rows.forEach(function (s) {
+      h += '<tr><td style="' + td + ';text-align:right;font-weight:bold;white-space:nowrap">' + esc(s.name) + '</td>';
+      if (s.status === 'missing') {
+        anyMiss = true;
+        h += keys.map(function (k) { var v = s.counts[k] || 0; colTot[k] = (colTot[k] || 0) + v; return '<td style="' + td + ';font-weight:bold;color:' + (v ? MISS : GREEN) + '">' + (v || '✓') + '</td>'; }).join('');
+      } else {
+        h += '<td colspan="' + span + '" style="' + td + ';color:' + LBL[s.status][1] + ';font-weight:bold">' + esc(rowLabel(s)) + '</td>';
+      }
+      h += '</tr>';
+    });
+    if (anyMiss && keys.length) {
+      h += '<tr style="background:' + CREAM + '"><td style="' + td + ';text-align:right;font-weight:bold">المجموع</td>' +
+        keys.map(function (k) { return '<td style="' + td + ';font-weight:bold">' + (colTot[k] || 0) + '</td>'; }).join('') + '</tr>';
+    }
+    return h + '</table></div>';
+  }
+
+  // Number of sections per grade, used so that a section with no missing students still gets its row.
+  // A grade not listed here uses the highest section number found in the ministry reports.
+  var SECTIONS = { 'السابع': 8, 'العاشر': 15 };
+  var NOTE3 = '«معتمدة»: تم اعتماد نتيجة المادة لهذا الصف.';
+  function shortGrade(g) { return String(g).replace(/^ال/, ''); }
+  function gradeSecs(e) {
+    var max = 0;
+    Object.keys(SECTIONS).forEach(function (k) { if (norm(k) === norm(e.grade)) max = SECTIONS[k]; });
+    e.subjects.forEach(function (s) { Object.keys(s.counts || {}).forEach(function (x) { if (/^\d+$/.test(x)) max = Math.max(max, +x); }); });
+    var out = []; for (var i = 1; i <= max; i++) out.push(String(i));
+    return out;
+  }
+  // one table: rows = classes (سابع 1 … عاشر 15), columns = subjects
+  function pivot(entries) {
+    var cols = [], seen = {};
+    entries.forEach(function (e) { e.subjects.forEach(function (s) { if (!seen[s.name]) { seen[s.name] = 1; cols.push(s.name); } }); });
+    var rows = [], tot = cols.map(function () { return 0; }), anyMiss = false, problems = [];
+    entries.forEach(function (e) {
+      var by = {}; e.subjects.forEach(function (s) { by[s.name] = s; });
+      e.subjects.forEach(function (s) {
+        if (s.status === 'manual' || s.status === 'error') problems.push('الصف ' + e.grade + ' — ' + s.name + ': ' + rowLabel(s));
+      });
+      if (e.error) { problems.push('الصف ' + e.grade + ': ' + e.error); return; }
+      var secs = gradeSecs(e);
+      if (!secs.length) {
+        rows.push({ label: shortGrade(e.grade), cells: cols.map(function (c) {
+          var s = by[c]; if (!s) return { t: '—', c: '#bbb' };
+          if (s.status === 'done' || s.status === 'already') return { t: 'معتمدة', c: GREEN, small: true };
+          return { t: '!', c: AMBER };
+        }) });
+        return;
+      }
+      secs.forEach(function (k) {
+        rows.push({ label: shortGrade(e.grade) + ' ' + k, cells: cols.map(function (c, ci) {
+          var s = by[c];
+          if (!s) return { t: '—', c: '#bbb' };
+          if (s.status === 'done' || s.status === 'already') return { t: 'معتمدة', c: GREEN, small: true };
+          if (s.status === 'missing') { var v = s.counts[k] || 0; tot[ci] += v; anyMiss = true; return v ? { t: String(v), c: MISS } : { t: '✓', c: GREEN }; }
+          if (s.status === 'wait' || s.status === 'run') return { t: '…', c: '#999' };
+          return { t: '!', c: AMBER };
+        }) });
+      });
+    });
+    return { cols: cols, rows: rows, tot: anyMiss ? tot : null, problems: problems };
+  }
+  function pivotHtml(entries) {
+    var p = pivot(entries);
+    if (!p.rows.length && !p.problems.length) return '<div style="padding:8px 0;color:#777">لا توجد نتائج بعد.</div>';
+    var th = 'padding:6px 6px;border:1px solid ' + BD + ';background:' + RED + ';color:#fff;font-size:12px;line-height:1.4;min-width:62px';
+    var td = 'padding:6px 6px;border:1px solid ' + BD + ';text-align:center;font-size:14px;font-weight:bold;font-variant-numeric:tabular-nums';
+    var h = '<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;background:#fff"><tr><th style="' + th + ';white-space:nowrap">الصف / الشعبة</th>' +
+      p.cols.map(function (c) { return '<th style="' + th + '">' + esc(c) + '</th>'; }).join('') + '</tr>';
+    var prevG = null;
+    p.rows.forEach(function (r) {
+      var g = r.label.split(' ')[0], first = prevG !== null && g !== prevG; prevG = g;
+      h += '<tr' + (first ? ' style="border-top:3px solid ' + RED + '"' : '') + '><td style="' + td + ';text-align:right;white-space:nowrap;background:' + CREAM + '">' + esc(r.label) + '</td>' +
+        r.cells.map(function (c) { return '<td style="' + td + ';color:' + c.c + (c.small ? ';font-size:12px' : '') + '">' + esc(c.t) + '</td>'; }).join('') + '</tr>';
+    });
+    if (p.tot) h += '<tr style="background:' + CREAM + '"><td style="' + td + ';text-align:right">المجموع</td>' + p.tot.map(function (v) { return '<td style="' + td + ';color:#222">' + v + '</td>'; }).join('') + '</tr>';
+    h += '</table></div>';
+    if (p.problems.length) h += '<div style="margin-top:8px;font-size:13px;color:' + AMBER + ';line-height:1.8"><b>! تحتاج متابعة:</b><br>' + p.problems.map(esc).join('<br>') + '</div>';
+    return h;
+  }
+
+  // ---------- panel ----------
+  var P = null;
+  function ensurePanel() {
+    if (P && document.body.contains(P)) return P;
+    P = document.createElement('div');
+    P.setAttribute('dir', 'rtl');
+    P.style.cssText = 'position:fixed;top:24px;left:50%;transform:translateX(-50%);width:min(1100px,97vw);max-height:90vh;display:flex;flex-direction:column;background:#fff;color:#222;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);z-index:2147483647;font-family:Tahoma,Arial,sans-serif;overflow:hidden;border:2px solid ' + RED;
+    P.innerHTML =
+      '<div style="background:' + RED + ';color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center">' +
+        '<b style="font-size:17px">العبارات الوصفية ← الاعتماد الداخلي</b><span id="hx" style="cursor:pointer;font-size:24px;line-height:1">✕</span></div>' +
+      '<div id="hsub" style="padding:12px 18px 4px;font-size:15px"></div>' +
+      '<div id="hlist" style="overflow:auto;padding:8px 18px;flex:1"></div>' +
+      '<div id="hfoot" style="padding:10px 18px 14px;display:grid;gap:8px"></div>';
+    document.body.appendChild(P);
+    P.querySelector('#hx').onclick = onClose;
+    return P;
+  }
+  function $(id) { return P.querySelector('#' + id); }
+  var BTN = 'flex:1;background:#eee;color:#222;border:0;border-radius:12px;padding:11px;font:bold 14px Tahoma;cursor:pointer';
+  var BTNP = 'background:' + RED + ';color:#fff;border:0;border-radius:12px;padding:13px;font:bold 16px Tahoma;cursor:pointer;width:100%';
+
+  function ui() {
+    ensurePanel();
+    var multi = view.multi;
+    $('hsub').innerHTML = (multi ? '' : 'الصف <b>' + esc(view.results[0] ? view.results[0].grade : sel('الصف')) + '</b> — ') +
+      esc(sel('الفصل الدراسي')) + ' — <b>' + esc(sel('الاختبار')) + '</b>' +
+      (view.progress ? '<div style="color:' + AMBER + ';font-weight:bold;font-size:14px;margin-top:6px">' + esc(view.progress) + '</div>' : '');
+
+    var list = view.results.slice();
+    if (view.current && list.indexOf(view.current) < 0) list.push(view.current);
+    var body = '';
+    if (view.mode === 'idle') {
+      var gs = gradeOptions(), cur = sel('الصف');
+      body = '<div style="padding:6px 0 4px;line-height:1.9">اختر طريقة الفحص:<ul style="margin:6px 0;padding-right:20px">' +
+        '<li><b>فحص هذا الصف</b>: يفحص الصف المعروض الآن (' + esc(cur || '—') + ').</li>' +
+        '<li><b>فحص كل الصفوف</b>: ينتقل وحده بين الصفوف المحددة أدناه ويفحصها واحدًا بعد الآخر.</li></ul></div>';
+      if (gs.length) {
+        body += '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px">' + gs.map(function (g, i) {
+          return '<label style="background:' + CREAM + ';border:1px solid ' + BD + ';border-radius:20px;padding:6px 14px;cursor:pointer"><input type="checkbox" class="hg" id="hg' + i + '" value="' + esc(g) + '" checked> ' + esc(g) + '</label>';
+        }).join('') + '</div>';
+      }
+    } else {
+      body += pivotHtml(list);
+      if (list.length) body += '<div style="margin-top:10px;font-size:13px;line-height:1.8"><b style="color:' + MISS + '">الأرقام الحمراء:</b> عدد الطلبة الذين لم يتم إدخال عبارات وصفية لهم. <b style="color:' + GREEN + '">✓</b> الشعبة مكتملة. <b style="color:' + GREEN + '">معتمدة</b>: تم اعتماد المادة.</div>';
+      if (view.mode === 'paused') body = '<div style="background:#fff4e0;border:1px solid #f0c987;border-radius:12px;padding:12px 14px;margin-bottom:10px;line-height:1.8"><b>توقف الفحص مؤقتًا:</b> منع المتصفح نافذة التقرير. اضغط «متابعة الفحص» لإكماله.<br>' +
+        '<span style="font-size:13px;color:#555">لتجنّب التوقف: إعدادات فايرفوكس ← الخصوصية والأمان ← الأذونات ← «حظر النوافذ المنبثقة» ← استثناءات ← أضف moe.gov.om واختر «سماح».</span></div>' + body;
+    }
+    $('hlist').innerHTML = body;
+
+    var f = '';
+    if (view.mode === 'idle') {
+      f = '<button id="hgo1" style="' + BTNP + '">فحص هذا الصف</button>' +
+        (gradeOptions().length > 1 ? '<button id="hgoA" style="' + BTNP + ';background:#5a141c">فحص كل الصفوف المحددة</button>' : '');
+    } else if (view.mode === 'single' || view.mode === 'batch') {
+      f = '<button id="hstop" style="' + BTNP + ';background:#888">إيقاف الفحص</button>';
+    } else if (view.mode === 'paused') {
+      f = '<button id="hres" style="' + BTNP + '">متابعة الفحص</button><button id="hstop" style="' + BTNP + ';background:#888">إيقاف الفحص</button>';
+    } else if (view.mode === 'done') {
+      f = '<div style="display:flex;gap:8px"><button id="hcp" style="' + BTN + '">نسخ الإحصائية</button><button id="himg" style="' + BTN + '">تحميل صورة</button><button id="hnew" style="' + BTN + '">فحص جديد</button></div>' +
+        (DIAG.length ? '<a id="hdg" href="#" style="text-align:center;font-size:12px;color:#777">تنزيل ملف التشخيص (أرسله إذا ظهرت مشكلة)</a>' : '');
+    }
+    $('hfoot').innerHTML = f;
+    bind();
+  }
+  function bind() {
+    var b;
+    if ((b = $('hgo1'))) b.onclick = startSingle;
+    if ((b = $('hgoA'))) b.onclick = startBatch;
+    if ((b = $('hstop'))) b.onclick = stopAll;
+    if ((b = $('hres'))) b.onclick = resume;
+    if ((b = $('hcp'))) b.onclick = function () {
+      var t = asText();
+      navigator.clipboard.writeText(t).then(function () { b.textContent = 'تم النسخ ✓'; setTimeout(function () { b.textContent = 'نسخ الإحصائية'; }, 1500); },
+        function () { prompt('انسخ النص:', t); });
+    };
+    if ((b = $('himg'))) b.onclick = makeImage;
+    if ((b = $('hnew'))) b.onclick = function () { clearState(); view = { results: [], current: null, mode: 'idle', progress: '', multi: false }; ui(); };
+    if ((b = $('hdg'))) b.onclick = function (e) {
+      e.preventDefault();
+      var blob = new Blob([JSON.stringify({ page: location.href, diag: DIAG }, null, 1)], { type: 'application/json' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'تشخيص_العبارات.json';
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+  }
+  function onClose() {
+    var st = load();
+    if (st && st.active) {
+      if (!confirm('الفحص ما زال يعمل. هل تريد إيقافه؟')) return;
+      clearState();
+    } else if (st) clearState();
+    stopped = true;
+    if (P) P.remove();
+    P = null;
+    view = { results: [], current: null, mode: 'idle', progress: '', multi: false };
+  }
+  var stopped = false;
+  function stopAll() {
+    stopped = true;
+    var st = load();
+    if (st) { st.active = false; st.paused = false; if (st.current) { st.results.push(st.current); st.current = null; } st.finished = true; save(st); }
+    closeReport();
+    view.mode = 'done'; view.progress = 'تم إيقاف الفحص.';
+    if (view.current && view.results.indexOf(view.current) < 0) view.results.push(view.current);
+    view.current = null;
+    ui();
+  }
+
+  function progressText(grade, subjects, gi, gn) {
+    var todo = subjects.filter(function (x) { return x.pending; });
+    var cur = subjects.filter(function (x) { return x.status === 'run'; })[0];
+    var n = todo.filter(function (x) { return x.status !== 'wait' && x.status !== 'run'; }).length;
+    return (gn ? 'الصف ' + grade + ' (' + gi + ' من ' + gn + ')' : '') + (cur ? (gn ? ' — ' : '') + 'جارٍ فحص: ' + cur.name + ' (' + (n + 1) + ' من ' + todo.length + ')' : '');
+  }
+
+  // ---------- single grade ----------
+  async function startSingle() {
+    var subjects = readSubjects();
+    if (!subjects.length) { alert('لا توجد مواد في الجدول.\nاختر الصف والاختبار واضغط «عرض» أولًا.'); return; }
+    var todo = subjects.filter(function (x) { return x.pending; });
+    if (todo.length && !confirm('سيتم فحص ' + todo.length + ' مادة في الصف ' + sel('الصف') + '.\nالمواد المكتملة ستُعتمد تلقائيًا، وللناقصة سيُعدّ الطلبة لكل شعبة.\nستُفتح نافذة صغيرة للتقارير أثناء الفحص، لا تغلقها.\nمتابعة؟')) return;
+    stopped = false; DIAG = [];
+    var entry = { grade: sel('الصف'), subjects: subjects };
+    view = { results: [], current: entry, mode: 'single', progress: '', multi: false };
+    ui();
+    await runEntrySingle(entry);
+  }
+  async function runEntrySingle(entry) {
+    try {
+      await runSubjects(entry.subjects, function () { if (stopped) throw new Error('stopped'); view.progress = progressText(entry.grade, entry.subjects); ui(); });
+    } catch (e) {
+      if (e && e.blocked) { view.mode = 'paused'; view.resumeSingle = entry; view.progress = ''; ui(); return; }
+      if (stopped) return;
+    }
+    closeReport();
+    view.results = [entry]; view.current = null; view.mode = 'done'; view.progress = ''; ui();
+  }
+
+  // ---------- all grades (survives page reloads through sessionStorage) ----------
+  function startBatch() {
+    var grades = [].slice.call(P.querySelectorAll('.hg')).filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+    if (!grades.length) { alert('اختر صفًا واحدًا على الأقل.'); return; }
+    var term = sel('الفصل الدراسي'), exam = sel('الاختبار');
+    if (!exam) { alert('اختر الاختبار أولًا.'); return; }
+    if (!confirm('سيتم فحص الصفوف: ' + grades.join('، ') + '\nللاختبار: ' + exam + '\n\nستنتقل الصفحة وحدها بين الصفوف، والمواد المكتملة ستُعتمد تلقائيًا.\nلا تغلق الصفحة ولا نافذة التقارير الصغيرة حتى ينتهي الفحص.\nمتابعة؟')) return;
+    // open the report window now, while the click still counts as a user action
+    try { rptWin = window.open('about:blank', WIN, 'width=520,height=420,left=0,top=0'); window.focus(); } catch (e) {}
+    var shownNow = norm(sel('الصف')) === norm(grades[0]) && readSubjects().length > 0;
+    var st = { active: true, paused: false, grades: grades, idx: 0, term: term, exam: exam, phase: shownNow ? 'shown' : 'select', loads: 0, results: [], current: null };
+    save(st);
+    stopped = false; DIAG = [];
+    drive();
+  }
+  function resume() {
+    if (view.resumeSingle) { var e = view.resumeSingle; view.resumeSingle = null; view.mode = 'single'; ui(); runEntrySingle(e); return; }
+    var st = load(); if (!st) return;
+    st.paused = false; save(st);
+    stopped = false;
+    drive();
+  }
+  function syncView(st, progress) {
+    view.multi = true;
+    view.results = st.results;
+    view.current = st.current;
+    view.mode = st.paused ? 'paused' : (st.active ? 'batch' : 'done');
+    view.progress = progress || '';
+    ui();
+  }
+  async function drive() {
+    var st = load();
+    if (!st) return;
+    if (!st.active) { syncView(st); return; }
+    if (st.paused) { syncView(st); return; }
+    if (st.idx >= st.grades.length) {
+      st.active = false; st.finished = true; save(st);
+      closeReport();
+      syncView(st, '');
+      return;
+    }
+    var g = st.grades[st.idx], gi = st.idx + 1, gn = st.grades.length;
+    syncView(st, 'الصف ' + g + ' (' + gi + ' من ' + gn + ') — جارٍ عرض الصف…');
+    st.loads = (st.loads || 0) + 1;
+    if (st.loads > 10) return skipGrade(st, g, 'تعذّر عرض هذا الصف تلقائيًا.');
+    save(st);
+    await sleep(700);
+    if (stopped || leaving) return;
+
+    var want = [['الصف', g], ['الفصل الدراسي', st.term], ['الاختبار', st.exam]];
+    for (var i = 0; i < want.length; i++) {
+      var se = selEl(want[i][0]);
+      if (!se || !want[i][1]) continue;
+      var r = setByText(se, want[i][1]);
+      if (r === 'missing') {
+        if (st.loads < 4) { st.phase = 'select'; save(st); await sleep(1500); return drive(); }
+        return skipGrade(st, g, '«' + want[i][1] + '» غير متاح لهذا الصف.');
+      }
+      if (r === 'changed') {
+        st.phase = 'select'; save(st);
+        if (/__doPostBack/.test(se.getAttribute('onchange') || '')) return; // the page reloads by itself
+        await sleep(1500);
+        if (leaving) return;
+      }
+    }
+    if (st.phase !== 'shown') {
+      st.phase = 'shown'; save(st);
+      var b = showBtn();
+      if (!b) return skipGrade(st, g, 'لم أجد زر «عرض».');
+      b.click();
+      return;
+    }
+
+    // the subjects grid for this grade is on screen
+    var subjects = readSubjects();
+    if (st.current && st.current.grade === g) {
+      var old = {};
+      st.current.subjects.forEach(function (s) { old[s.name] = s; });
+      subjects.forEach(function (s) {
+        var o = old[s.name];
+        if (o && /^(missing|done|manual|error)$/.test(o.status)) { s.status = o.status; s.counts = o.counts; s.total = o.total; s.msgs = o.msgs; s.pending = true; }
+      });
+    }
+    var entry = { grade: g, subjects: subjects };
+    st.current = entry; save(st);
+    try {
+      await runSubjects(subjects, function () {
+        if (stopped) throw new Error('stopped');
+        st.current = entry; save(st);
+        syncView(st, progressText(g, subjects, gi, gn));
+      });
+    } catch (e) {
+      if (e && e.blocked) { st.paused = true; st.current = entry; save(st); syncView(st); return; }
+      if (stopped) return;
+    }
+    if (stopped) return;
+    st.results.push(entry); st.current = null; st.idx++; st.phase = 'select'; st.loads = 0; save(st);
+    return drive();
+  }
+  function skipGrade(st, g, msg) {
+    st.results.push({ grade: g, subjects: [], error: msg });
+    st.current = null; st.idx++; st.phase = 'select'; st.loads = 0; save(st);
+    return drive();
+  }
+
+  // ---------- copy / image ----------
+  function asText() {
+    var p = pivot(view.results);
+    var out = ['إحصائية إدخال العبارات الوصفية — ' + sel('الفصل الدراسي') + ' — ' + sel('الاختبار'), ''];
+    out.push(['الصف / الشعبة'].concat(p.cols).join('\t'));
+    p.rows.forEach(function (r) { out.push([r.label].concat(r.cells.map(function (c) { return c.t; })).join('\t')); });
+    if (p.tot) out.push(['المجموع'].concat(p.tot).join('\t'));
+    if (p.problems.length) out.push('', 'تحتاج متابعة:', p.problems.join('\n'));
+    out.push('', 'الأرقام: عدد الطلبة الذين لم يتم إدخال عبارات وصفية لهم — ✓: الشعبة مكتملة — معتمدة: تم اعتماد المادة');
+    return out.join('\n');
+  }
+
+  function makeImage() {
+    var entries = view.results;
+    if (!entries.length) { alert('لا توجد نتائج بعد.'); return; }
+    var p = pivot(entries);
+    var S = 2, PAD = 28, ROWH = 36, LABW = 110, HDRH = 64;
+    var COLW = Math.max(78, Math.min(118, Math.floor(1000 / Math.max(p.cols.length, 1))));
+    var tableW = LABW + COLW * p.cols.length, W = Math.max(tableW + PAD * 2, 760);
+    var HEAD = 128;
+    var notes = [[NOTE1, MISS], [NOTE2, GREEN], [NOTE3, GREEN]];
+    var H = HEAD + HDRH + ROWH * (p.rows.length + (p.tot ? 1 : 0)) + 26 + notes.length * 28 + (p.problems.length ? 30 + p.problems.length * 24 : 0) + 20;
+    var cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
+    var c = cv.getContext('2d'); c.scale(S, S); c.direction = 'rtl'; c.textBaseline = 'middle';
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
+    c.fillStyle = RED; c.fillRect(0, 0, W, 58);
+    c.fillStyle = '#fff'; c.textAlign = 'right'; c.font = 'bold 22px Tahoma, Arial';
+    c.fillText('إحصائية إدخال العبارات الوصفية', W - PAD, 29);
+    c.textAlign = 'left'; c.font = '14px Tahoma, Arial';
+    var dt = new Date(); c.fillText(dt.getDate() + '/' + (dt.getMonth() + 1) + '/' + dt.getFullYear(), PAD, 29);
+    c.textAlign = 'right'; c.fillStyle = '#222'; c.font = 'bold 21px Tahoma, Arial';
+    var grades = entries.map(function (e) { return e.grade; });
+    c.fillText((grades.length === 1 ? 'الصف ' + grades[0] : 'الصفوف ' + grades.join(' و')) + ' — ' + sel('الفصل الدراسي') + ' — ' + sel('الاختبار'), W - PAD, 84);
+    c.fillStyle = '#666'; c.font = '14px Tahoma, Arial';
+    c.fillText(sel('المدرسة'), W - PAD, 111);
+
+    var right = W - PAD, y = HEAD;
+    function box(xR, w, h, bg) {
+      c.fillStyle = bg; c.fillRect(xR - w, y, w, h);
+      c.strokeStyle = BD; c.lineWidth = 1; c.strokeRect(xR - w + 0.5, y + 0.5, w, h);
+    }
+    function text(t, xC, yC, color, font, align) { c.fillStyle = color; c.font = font; c.textAlign = align || 'center'; c.fillText(t, xC, yC); }
+    function wrap(t, maxW, font) {
+      c.font = font; if (c.measureText(t).width <= maxW) return [t];
+      var w = t.split(' '), best = [t], bestD = 1e9;
+      for (var i = 1; i < w.length; i++) {
+        var a = w.slice(0, i).join(' '), b = w.slice(i).join(' ');
+        var d = Math.max(c.measureText(a).width, c.measureText(b).width);
+        if (d < bestD) { bestD = d; best = [a, b]; }
+      }
+      return best;
+    }
+    // header
+    box(right, LABW, HDRH, RED); text('الصف / الشعبة', right - LABW / 2, y + HDRH / 2, '#fff', 'bold 13px Tahoma, Arial');
+    p.cols.forEach(function (name, i) {
+      var xR = right - LABW - COLW * i; box(xR, COLW, HDRH, RED);
+      var f = 'bold 13px Tahoma, Arial', lines = wrap(name, COLW - 10, f);
+      lines.forEach(function (ln, j) { text(ln, xR - COLW / 2, y + HDRH / 2 + (j - (lines.length - 1) / 2) * 18, '#fff', f); });
+    });
+    y += HDRH;
+    var prevG = null;
+    p.rows.forEach(function (r) {
+      var g = r.label.split(' ')[0];
+      box(right, LABW, ROWH, CREAM); text(r.label, right - 10, y + ROWH / 2, '#222', 'bold 14px Tahoma, Arial', 'right');
+      r.cells.forEach(function (cl, i) {
+        var xR = right - LABW - COLW * i; box(xR, COLW, ROWH, '#fff');
+        text(cl.t, xR - COLW / 2, y + ROWH / 2, cl.c, (cl.small ? 'bold 12px' : 'bold 15px') + ' Tahoma, Arial');
+      });
+      if (prevG !== null && g !== prevG) { c.fillStyle = RED; c.fillRect(right - tableW, y - 1.5, tableW, 3); }
+      prevG = g;
+      y += ROWH;
+    });
+    if (p.tot) {
+      box(right, LABW, ROWH, CREAM); text('المجموع', right - 10, y + ROWH / 2, '#222', 'bold 14px Tahoma, Arial', 'right');
+      p.tot.forEach(function (v, i) { var xR = right - LABW - COLW * i; box(xR, COLW, ROWH, CREAM); text(String(v), xR - COLW / 2, y + ROWH / 2, '#222', 'bold 15px Tahoma, Arial'); });
+      y += ROWH;
+    }
+    y += 26;
+    notes.forEach(function (n) { text(n[0], W - PAD, y, n[1], 'bold 15px Tahoma, Arial', 'right'); y += 28; });
+    if (p.problems.length) {
+      y += 6; text('تحتاج متابعة:', W - PAD, y, AMBER, 'bold 15px Tahoma, Arial', 'right'); y += 24;
+      p.problems.forEach(function (t) { text(t, W - PAD, y, AMBER, '14px Tahoma, Arial', 'right'); y += 24; });
+    }
+    cv.toBlob(function (b) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = 'إحصائية إدخال العبارات الوصفية - ' + (grades.length === 1 ? grades[0] : 'جميع الصفوف') + '.png';
+      document.body.appendChild(a); a.click(); a.remove();
+    }, 'image/png');
+  }
+
+  // ---------- floating button + resume after reloads ----------
+  var fab = document.createElement('button');
+  fab.type = 'button';
+  fab.title = 'فحص العبارات الوصفية';
+  fab.textContent = 'فحص العبارات';
+  fab.style.cssText = 'position:fixed;bottom:22px;left:22px;z-index:2147483646;background:' + RED + ';color:#fff;border:0;border-radius:28px;padding:12px 20px;font:bold 15px Tahoma,Arial;box-shadow:0 6px 18px rgba(0,0,0,.3);cursor:pointer';
+  fab.onclick = function () {
+    if (typeof WebForm_DoCallback !== 'function') { alert('الصفحة لم تكتمل بعد، انتظر قليلًا ثم حاول مرة أخرى.'); return; }
+    var st = load();
+    if (st) { syncView(st); return; }
+    if (view.mode === 'idle' || view.mode === 'done') { if (view.mode !== 'done') view = { results: [], current: null, mode: 'idle', progress: '', multi: false }; }
+    ui();
+  };
+  document.body.appendChild(fab);
+
+  var st0 = load();
+  if (st0) {
+    if (st0.active && !st0.paused) setTimeout(drive, 600);
+    else syncView(st0);
+  }
+})();

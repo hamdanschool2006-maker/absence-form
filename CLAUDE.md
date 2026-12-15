@@ -90,14 +90,14 @@
 6. معرّفات عناصر صفحة الوزارة (`dgAttendanceSheet`، `_ddlAttendance`، `_cblSessions`، `ctl02_ddlCurrentPage`…) خارجة عن سيطرتنا. إذا غيّرت الوزارة صفحتها فهنا يقع الخلل.
 
 ## أدوات البوابة التعليمية (٤ سكربتات)
-كلها تعمل داخل موقع الوزارة `https://moe.gov.om/SMS/...`، وتسجّل الدخول بحساب بوابة المعلم، وتلزمها صلاحية «النقل التلقائي» (`moveMarks`، عمود «نقل الدرجات» في «حسابات_الأنظمة») أو صاحب الصلاحيات.
+كلها تعمل داخل موقع الوزارة `https://moe.gov.om/SMS/...`. الثلاث الأولى تسجّل الدخول بحساب بوابة المعلم، وتلزمها صلاحية «النقل التلقائي» (`moveMarks`، عمود «نقل الدرجات» في «حسابات_الأنظمة») أو صاحب الصلاحيات.
 
 | # | الأداة | صفحة الوزارة | الملفات / التثبيت | دوال الخادم |
 |---|---|---|---|---|
 | ١ | نقل الغياب | `StudentAttendanceUI/StudentAttendanceSheet.aspx` (تسجيل الغياب والتأخر الصباحي) | `moe.js`، تثبيت بإشارة مرجعية من `moe.html` | `moeAbsencesRange` |
 | ٢ | نقل الدرجات | `ExamsUI/MarksDataEntry.aspx` (إدخال الدرجات، زر 📝 العائم) | `moe-marks.js`، Tampermonkey `moe-marks.user.js` أو إشارة من `moe-marks.html` | `moeMarksLogin`, `moeMarks`, `moeMarksGet`, `moeMarkMoved` |
 | ٣ | نقل الاستبانات (أولياء الأمور + الطلبة) | `Questionaires/QuestionaireMain.aspx` (لوحة «مزامنة الاستبانات») | `moe-surveys.js`، إشارة من `moe-surveys.html` أو Tampermonkey `moe-surveys.user.js`. يحل محل `tools/survey-sync.user.js` القديم (النسخ واللصق) في hamdan-backend | `moeSurveys`, `moeSurveysMarked` (← خادم أولياء الأمور `surveyExport`/`markSynced`) |
-| ٤ | اعتماد النتائج | `ExamsUI/examsadministration/SchoolInternalApproval.aspx` (الاعتماد الداخلي للمدرسة، زر «فحص العبارات») | **مصدره ليس في أي مستودع حتى الآن** (سكربت لدى المستخدم). عند الحصول عليه يُحفظ هنا بالاسم `moe-approval.js` | — |
+| ٤ | اعتماد النتائج (فحص العبارات الوصفية) | `ExamsUI/examsadministration/SchoolInternalApproval.aspx` (الاعتماد الداخلي للمدرسة، زر «فحص العبارات» العائم) + نافذة التقارير `re.moe.gov.om/ReportEngine/*` | `moe-approval.user.js` (Tampermonkey، الإصدار 2.1). لا يتصل بخادم بوابة المعلم ولا يحتاج تسجيل دخول: يفحص مواد صف واحد أو كل الصفوف عبر `WebForm_DoCallback`، ويعتمد المكتمل تلقائيًا، ويفتح تقرير الناقص في نافذة `hmdRpt` ويعدّ الطلبة الناقصة عباراتهم لكل شعبة، ثم يعرض جدول (الصف/الشعبة × المادة) مع نسخ وتحميل صورة. فحص كل الصفوف يستمر بعد إعادة تحميل الصفحة عبر `sessionStorage` (`hmdBatchV1`). عدد الشعب في `SECTIONS`. يلزم السماح بالنوافذ المنبثقة لـ moe.gov.om | — |
 
 ## رصد الدرجات
 
