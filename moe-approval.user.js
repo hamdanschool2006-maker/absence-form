@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         فحص العبارات الوصفية — الاعتماد الداخلي
+// @name         فحص الرصد (الدرجات والعبارات الوصفية) — الاعتماد الداخلي
 // @namespace    hamdan-school
-// @version      2.1
-// @description  يفحص المواد في صفحة الاعتماد الداخلي لصف واحد أو لكل الصفوف، يعتمد المكتمل، ويعدّ الطلبة الناقصة عباراتهم لكل شعبة
+// @version      2.2
+// @description  يفحص المواد في صفحة الاعتماد الداخلي لصف واحد أو لكل الصفوف، يعتمد المكتمل، ويعدّ الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية لكل شعبة (التقويم المستمر، امتحان نهاية الفصل، العبارات الوصفية)
 // @match        https://moe.gov.om/SMS/ExamsUI/examsadministration/SchoolInternalApproval.aspx*
 // @match        http://re.moe.gov.om/ReportEngine/*
 // @match        https://re.moe.gov.om/ReportEngine/*
@@ -99,8 +99,8 @@
      ===================================================================== */
   var RED = '#7b1c26', CREAM = '#fbf5ea', BD = '#ecdcc0', GREEN = '#1e7d34', MISS = '#b3261e', AMBER = '#b07a00';
   var SKEY = 'hmdBatchV1';
-  var NOTE1 = 'الأرقام الحمراء: عدد الطلبة الذين لم يتم إدخال عبارات وصفية لهم.';
-  var NOTE2 = 'علامة ✓: الشعبة مكتملة (تم إدخال العبارات الوصفية لجميع طلبتها).';
+  var NOTE1 = 'الأرقام الحمراء: عدد الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية.';
+  var NOTE2 = 'علامة ✓: الشعبة مكتملة (تم الرصد لجميع طلبتها).';
   var LBL = { wait: ['—', '#999'], run: ['جارٍ الفحص…', AMBER], missing: ['', MISS], done: ['تم اعتمادها ✓', GREEN], already: ['تم اعتمادها ✓', GREEN], manual: ['تحتاج إجراء يدوي', AMBER], error: ['خطأ', MISS] };
 
   function load() { try { return JSON.parse(sessionStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } }
@@ -338,7 +338,7 @@
     P.style.cssText = 'position:fixed;top:24px;left:50%;transform:translateX(-50%);width:min(1100px,97vw);max-height:90vh;display:flex;flex-direction:column;background:#fff;color:#222;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);z-index:2147483647;font-family:Tahoma,Arial,sans-serif;overflow:hidden;border:2px solid ' + RED;
     P.innerHTML =
       '<div style="background:' + RED + ';color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center">' +
-        '<b style="font-size:17px">العبارات الوصفية ← الاعتماد الداخلي</b><span id="hx" style="cursor:pointer;font-size:24px;line-height:1">✕</span></div>' +
+        '<b style="font-size:17px">فحص الرصد ← الاعتماد الداخلي</b><span id="hx" style="cursor:pointer;font-size:24px;line-height:1">✕</span></div>' +
       '<div id="hsub" style="padding:12px 18px 4px;font-size:15px"></div>' +
       '<div id="hlist" style="overflow:auto;padding:8px 18px;flex:1"></div>' +
       '<div id="hfoot" style="padding:10px 18px 14px;display:grid;gap:8px"></div>';
@@ -372,7 +372,7 @@
       }
     } else {
       body += pivotHtml(list);
-      if (list.length) body += '<div style="margin-top:10px;font-size:13px;line-height:1.8"><b style="color:' + MISS + '">الأرقام الحمراء:</b> عدد الطلبة الذين لم يتم إدخال عبارات وصفية لهم. <b style="color:' + GREEN + '">✓</b> الشعبة مكتملة. <b style="color:' + GREEN + '">معتمدة</b>: تم اعتماد المادة.</div>';
+      if (list.length) body += '<div style="margin-top:10px;font-size:13px;line-height:1.8"><b style="color:' + MISS + '">الأرقام الحمراء:</b> عدد الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية. <b style="color:' + GREEN + '">✓</b> الشعبة مكتملة. <b style="color:' + GREEN + '">معتمدة</b>: تم اعتماد المادة.</div>';
       if (view.mode === 'paused') body = '<div style="background:#fff4e0;border:1px solid #f0c987;border-radius:12px;padding:12px 14px;margin-bottom:10px;line-height:1.8"><b>توقف الفحص مؤقتًا:</b> منع المتصفح نافذة التقرير. اضغط «متابعة الفحص» لإكماله.<br>' +
         '<span style="font-size:13px;color:#555">لتجنّب التوقف: إعدادات فايرفوكس ← الخصوصية والأمان ← الأذونات ← «حظر النوافذ المنبثقة» ← استثناءات ← أضف moe.gov.om واختر «سماح».</span></div>' + body;
     }
@@ -409,7 +409,7 @@
     if ((b = $('hdg'))) b.onclick = function (e) {
       e.preventDefault();
       var blob = new Blob([JSON.stringify({ page: location.href, diag: DIAG }, null, 1)], { type: 'application/json' });
-      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'تشخيص_العبارات.json';
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'تشخيص_الرصد.json';
       document.body.appendChild(a); a.click(); a.remove();
     };
   }
@@ -574,12 +574,12 @@
   // ---------- copy / image ----------
   function asText() {
     var p = pivot(view.results);
-    var out = ['إحصائية إدخال العبارات الوصفية — ' + sel('الفصل الدراسي') + ' — ' + sel('الاختبار'), ''];
+    var out = ['إحصائية الرصد (الدرجات والعبارات الوصفية) — ' + sel('الفصل الدراسي') + ' — ' + sel('الاختبار'), ''];
     out.push(['الصف / الشعبة'].concat(p.cols).join('\t'));
     p.rows.forEach(function (r) { out.push([r.label].concat(r.cells.map(function (c) { return c.t; })).join('\t')); });
     if (p.tot) out.push(['المجموع'].concat(p.tot).join('\t'));
     if (p.problems.length) out.push('', 'تحتاج متابعة:', p.problems.join('\n'));
-    out.push('', 'الأرقام: عدد الطلبة الذين لم يتم إدخال عبارات وصفية لهم — ✓: الشعبة مكتملة — معتمدة: تم اعتماد المادة');
+    out.push('', 'الأرقام: عدد الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية — ✓: الشعبة مكتملة — معتمدة: تم اعتماد المادة');
     return out.join('\n');
   }
 
@@ -598,7 +598,7 @@
     c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
     c.fillStyle = RED; c.fillRect(0, 0, W, 58);
     c.fillStyle = '#fff'; c.textAlign = 'right'; c.font = 'bold 22px Tahoma, Arial';
-    c.fillText('إحصائية إدخال العبارات الوصفية', W - PAD, 29);
+    c.fillText('إحصائية الرصد — ' + sel('الاختبار'), W - PAD, 29);
     c.textAlign = 'left'; c.font = '14px Tahoma, Arial';
     var dt = new Date(); c.fillText(dt.getDate() + '/' + (dt.getMonth() + 1) + '/' + dt.getFullYear(), PAD, 29);
     c.textAlign = 'right'; c.fillStyle = '#222'; c.font = 'bold 21px Tahoma, Arial';
@@ -657,7 +657,7 @@
     cv.toBlob(function (b) {
       var a = document.createElement('a');
       a.href = URL.createObjectURL(b);
-      a.download = 'إحصائية إدخال العبارات الوصفية - ' + (grades.length === 1 ? grades[0] : 'جميع الصفوف') + '.png';
+      a.download = 'إحصائية الرصد - ' + sel('الاختبار') + ' - ' + (grades.length === 1 ? grades[0] : 'جميع الصفوف') + '.png';
       document.body.appendChild(a); a.click(); a.remove();
     }, 'image/png');
   }
@@ -665,8 +665,8 @@
   // ---------- floating button + resume after reloads ----------
   var fab = document.createElement('button');
   fab.type = 'button';
-  fab.title = 'فحص العبارات الوصفية';
-  fab.textContent = 'فحص العبارات';
+  fab.title = 'فحص الرصد: الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية';
+  fab.textContent = 'فحص الرصد';
   fab.style.cssText = 'position:fixed;bottom:22px;left:22px;z-index:2147483646;background:' + RED + ';color:#fff;border:0;border-radius:28px;padding:12px 20px;font:bold 15px Tahoma,Arial;box-shadow:0 6px 18px rgba(0,0,0,.3);cursor:pointer';
   fab.onclick = function () {
     if (typeof WebForm_DoCallback !== 'function') { alert('الصفحة لم تكتمل بعد، انتظر قليلًا ثم حاول مرة أخرى.'); return; }
