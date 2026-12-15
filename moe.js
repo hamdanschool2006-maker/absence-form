@@ -58,7 +58,7 @@
     $('hmLg').onclick = function () {
       var b = $('hmLg'); b.disabled = true; b.textContent = 'جارٍ الدخول…';
       api('login', [$('hmCiv').value.trim(), $('hmPw').value, false]).then(function (r) {
-        if (r.canLog === false) { loginView('ليست لديك صلاحية «سجل الغياب» في بوابة المعلم.'); return; }
+        if (r.moveMarks !== true && r.permAdmin !== true) { loginView('ليست لديك صلاحية «النقل التلقائي» في بوابة المعلم.'); return; }
         sset(TOK, r.token); sset('hmMoeName', r.name); start();
       }).catch(function (e) { loginView(e.message); });
     };
