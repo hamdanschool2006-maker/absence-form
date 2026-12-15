@@ -236,6 +236,7 @@ html[data-skin="night"] .pmall[aria-expanded="true"]{color:#1a1406}
 .pmi{display:flex;align-items:baseline;justify-content:space-between;gap:8px;width:100%;text-align:right;border:1px solid var(--border);background:var(--card);color:var(--ink);border-radius:12px;padding:9px 12px;font:inherit;font-size:15.5px;font-weight:600;cursor:pointer}
 .pmi small{color:var(--muted);font-weight:400;font-size:12.5px;white-space:nowrap}
 .pmi.on{border-color:var(--maroon);box-shadow:0 0 0 1px var(--maroon)}
+#mkExam option:disabled{color:#9a948a}
 .mpstats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 12px}
 .mpstats div{background:var(--card);border-radius:14px;padding:8px 4px;text-align:center;line-height:1.3;box-shadow:0 2px 8px rgba(90,70,40,.05)}
 .mpstats b{display:block;font-size:24px;color:var(--maroon)}
@@ -1987,9 +1988,11 @@ function mkOnlyCont(on){
   let v=!!on;
   if(on===undefined){ try{ v=!S.viewAs&&localStorage.getItem('absMkOnlyCont')==='1'; }catch(e){ v=false; } }
   else if(!S.viewAs){ try{ localStorage.setItem('absMkOnlyCont',on?'1':''); }catch(e){} }
-  v=v||!mkFinalOk();
+  // امتحان نهاية الفصل مقفل (mkFinalOk): تبقى قائمة الاختبار ظاهرة وثابتة على التقويم المستمر، والامتحان باهت لا يُختار
+  const lock=!mkFinalOk(), fo=$('mkExam').querySelector('option[value="final"]');
+  fo.disabled=lock; fo.textContent=lock?'امتحان نهاية الفصل 🔒 قريبًا':'امتحان نهاية الفصل';
   $('mkExam').closest('.field').classList.toggle('hidden',v);
-  if(v&&$('mkExam').value!=='cont'){ $('mkExam').value='cont'; store('absMkExam','cont'); }
+  if((v||lock)&&$('mkExam').value!=='cont'){ $('mkExam').value='cont'; store('absMkExam','cont'); }
   return v;
 }
 $('goMarks').onclick=()=>{
