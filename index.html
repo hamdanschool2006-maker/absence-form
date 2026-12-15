@@ -1965,10 +1965,11 @@ function mkDefTerm(){ const m=muscatNow().getUTCMonth(); return (m>=7||m===0)?'1
 /* قسم رصد الدرجات مقفل مؤقتًا («قريبًا») إلا للمشرفين («المشرفين» = نعم، ويصل من الخادم marksAll)
  ولمن في MK_OPEN (بالرقم المدني لصاحب الحساب نفسه، حتى في «عرض صفحة معلم»). لفتحه للجميع: اجعل MK_OPEN = null */
 var MK_OPEN=null;   // مفتوح لكل المعلمين. لقفله «قريبًا»: ['14817022']
-/* امتحان نهاية الفصل: للمشرفين (marksAll) ولمن في MK_FINAL فقط؛ وبقية المعلمين التقويم المستمر فقط (تُخفى قائمة الاختبار).
+/* امتحان نهاية الفصل: لمن في MK_FINAL فقط (حتى المشرفون لا يرونه)؛ وبقية المعلمين التقويم المستمر فقط (تُخفى قائمة الاختبار).
  لفتحه للجميع: MK_FINAL = null (ومثلها MK_FINAL_USERS في الخادم) */
 var MK_FINAL=['14817022'];
-function mkFinalOk(){ return !MK_FINAL||S.marksAll===true||MK_FINAL.indexOf(String(mkMyCivil()))>-1; }
+// في «عرض صفحة معلم» تُطبَّق حالة المعلم المعروض نفسه (لا صلاحية المشرف الذي يعرضها)
+function mkFinalOk(){ if(!MK_FINAL) return true; if(S.viewAs) return MK_FINAL.indexOf(String(S.civil||''))>-1; return MK_FINAL.indexOf(String(mkMyCivil()))>-1; }
 function mkMyCivil(){ if(!S.viewAs) return S.civil||''; try{ return (JSON.parse(lget('absProfile')||'{}').civil)||''; }catch(e){ return ''; } }
 function mkAllowed(){ return !MK_OPEN||S.marksAll===true||MK_OPEN.indexOf(String(mkMyCivil()))>-1; }
 function mkGate(){ const ok=mkAllowed(); $('mkSoon').classList.toggle('hidden',ok); $('goMarks').classList.toggle('locked',!ok); }
