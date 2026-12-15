@@ -732,10 +732,14 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
   </section>
   <section id="examLogView" class="hidden">
     <h2 class="title">سجل الغياب عن الامتحانات</h2>
-    <div class="exg" id="elTabs" role="tablist"></div>
-    <input class="ctl" id="elQ" type="search" placeholder="ابحث باسم الطالب" autocomplete="off" style="margin-bottom:10px">
-    <div id="elSum"></div>
-    <div id="elWrap"><div class="empty">جارٍ التحميل…</div></div>
+    <div class="two">
+      <div class="field"><label for="elG">الصف</label><select class="ctl" id="elG"></select></div>
+      <div class="field"><label for="elS">الشعبة</label><select class="ctl" id="elS"></select></div>
+    </div>
+    <div class="field" style="margin-top:12px"><label for="elJ">المادة</label><select class="ctl" id="elJ"></select></div>
+    <button class="btn" id="elShow" type="button" style="margin-top:16px">عرض</button>
+    <div id="elSum" style="margin-top:14px"></div>
+    <div id="elWrap"></div>
     <button class="back" id="elBack">› رجوع للخلف</button>
   </section>
   <section id="examAbsView" class="hidden">
@@ -1376,44 +1380,51 @@ $('eaSave').onclick=async()=>{
 };
 $('eaBack').onclick=()=>{ if(!eaLeaveOk()) return; EA.dirty=false; show('examTTView'); exRender(); };
 /* سجل الغياب عن الامتحانات (getExamAbsLog، لكل المعلمين): مجمّع حسب الامتحان والصف */
-const EL={data:null,g:'',seq:0};
+const EL={data:null,seq:0,f:null};
 const EL_G=['السابع','الثامن','التاسع','العاشر'];
-$('goExLog').onclick=()=>{ show('examLogView'); elLoad(); };
+const elOpt=(v,t)=>'<option value="'+esc(v)+'">'+esc(t)+'</option>';
+$('goExLog').onclick=()=>{ if(!$('elG').options.length){ $('elG').innerHTML=elOpt('','الكل')+EL_G.map(g=>elOpt(g,g)).join(''); elDeps(); } show('examLogView'); };
 $('elBack').onclick=()=>show('examView');
-$('elTabs').onclick=e=>{ const b=e.target.closest('[data-g]'); if(!b) return; EL.g=b.dataset.g; elRender(); };
-$('elQ').oninput=()=>elRender();
+function elDeps(){
+  const g=$('elG').value, c=(S.classes||[]).find(x=>x.grade===g);
+  $('elS').innerHTML=elOpt('','الكل')+(c?c.sections.map(x=>elOpt(x,ar(x))).join(''):''); $('elS').disabled=!g;
+  const subs=[]; Object.values(EXAMS).forEach(t=>{ if(!g||t.g.indexOf(g)>-1) t.l.forEach(x=>{ if(subs.indexOf(x[1])<0) subs.push(x[1]); }); });
+  const cur=$('elJ').value; $('elJ').innerHTML=elOpt('','الكل')+subs.map(x=>elOpt(x,x)).join(''); if(subs.indexOf(cur)>-1) $('elJ').value=cur;
+}
+$('elG').onchange=elDeps;
+$('elShow').onclick=()=>elLoad();
 async function elLoad(){
-  const my=++EL.seq; if(!EL.data) $('elWrap').innerHTML='<div class="empty">جارٍ التحميل…</div>'; else elRender();
-  try{ const r=await call('getExamAbsLog',S.token); if(my!==EL.seq) return; EL.data=r; elRender(); }
-  catch(e){ if(!EL.data) $('elWrap').innerHTML='<div class="empty">'+esc(msg(e))+'</div>'; handleErr(e); }
+  const f={grade:$('elG').value,section:$('elS').value,subj:$('elJ').value}, my=++EL.seq, b=$('elShow');
+  b.disabled=true; b.textContent='جارٍ العرض…'; $('elSum').innerHTML=''; $('elWrap').innerHTML='<div class="empty">جارٍ التحميل…</div>';
+  try{ const r=await call('getExamAbsLog',S.token,f); if(my!==EL.seq) return; EL.data=r; EL.f=f; elRender(); }
+  catch(e){ if(my===EL.seq) $('elWrap').innerHTML='<div class="empty">'+esc(msg(e))+'</div>'; handleErr(e); }
+  finally{ if(my===EL.seq){ b.disabled=false; b.textContent='عرض'; } }
 }
 function elRender(){
-  $('elTabs').innerHTML=['',...EL_G].map(g=>'<button type="button" role="tab" data-g="'+g+'" aria-selected="'+(g===EL.g)+'">'+(g||'الكل')+'</button>').join('');
-  if(!EL.data) return;
-  const q=phNorm($('elQ').value).join(' '), st=EL.data.status||{}, groups=[];
+  const f=EL.f, st=EL.data.status||{}, groups=[];
   // كل امتحان لكل صف بترتيب التاريخ ثم الصف
-  EL_G.forEach(g=>{ if(EL.g&&EL.g!==g) return;
+  EL_G.forEach(g=>{ if(f.grade&&f.grade!==g) return;
     const T=Object.values(EXAMS).find(t=>t.g.indexOf(g)>-1); if(!T) return;
-    T.l.forEach(x=>{
+    T.l.forEach(x=>{ if(f.subj&&f.subj!==x[1]) return;
       const pre=x[0]+'|'+x[1]+'|'+g+'|';
       const abs=EL.data.list.filter(r=>r.d===x[0]&&r.subj===x[1]&&r.grade===g);
       const secs=new Set(Object.keys(st).filter(k=>k.indexOf(pre)===0).map(k=>k.slice(pre.length)));
       abs.forEach(r=>secs.add(r.sec));
       if(!secs.size) return;
-      const shown=q?abs.filter(r=>phNorm(r.name).join(' ').indexOf(q)>-1):abs;
-      if(q&&!shown.length) return;
-      groups.push({x,g,abs,shown,secs});
+      groups.push({x,g,abs,secs});
     });
   });
   groups.sort((a,b)=>a.x[0]<b.x[0]?-1:a.x[0]>b.x[0]?1:EL_G.indexOf(a.g)-EL_G.indexOf(b.g));
-  const tot=groups.reduce((n,G)=>n+G.shown.length,0);
-  $('elSum').innerHTML=groups.length?'<div class="pmhint">'+(q?'النتائج: ':'مجموع حالات الغياب: ')+ar(tot)+'</div>':'';
-  if(!groups.length){ $('elWrap').innerHTML='<div class="empty">'+(q?'لا يوجد طالب غائب بهذا الاسم.':'لم يُرصد غياب في الامتحانات بعد.')+'</div>'; return; }
+  const tot=groups.reduce((n,G)=>n+G.abs.length,0);
+  $('elSum').innerHTML=groups.length?'<div class="pmhint">مجموع حالات الغياب: '+ar(tot)+'</div>':'';
+  if(!groups.length){ $('elWrap').innerHTML='<div class="empty">لم يُرصد غياب لهذا الاختيار بعد.</div>'; return; }
   const nSec=g=>{ const c=(S.classes||[]).find(c=>c.grade===g); return c?c.sections.length:0; };
   $('elWrap').innerHTML=groups.map(G=>{
-    const rows=G.shown.slice().sort((a,b)=>Number(a.sec)-Number(b.sec)||Number(a.m)-Number(b.m));
+    const rows=G.abs.slice().sort((a,b)=>Number(a.sec)-Number(b.sec)||Number(a.m)-Number(b.m));
+    const info=f.section?(G.secs.has(f.section)?'الشعبة '+ar(f.section)+' مرصودة':'')
+      :'رُصدت '+ar(G.secs.size)+(nSec(G.g)?' من '+ar(nSec(G.g)):'')+' شعب';
     return '<div class="elg"><div class="hd"><b>'+esc(G.x[1])+' — '+G.g+'</b><em'+(G.abs.length?'':' class="z"')+'>'+(G.abs.length?'غائب '+ar(G.abs.length):'لا غياب')+'</em></div>'+
-      '<small>'+exDay(G.x[0])+' '+exDM(G.x[0])+' · رُصدت '+ar(G.secs.size)+(nSec(G.g)?' من '+ar(nSec(G.g)):'')+' شعب</small>'+
+      '<small>'+exDay(G.x[0])+' '+exDM(G.x[0])+' · '+info+'</small>'+
       rows.map(r=>'<div class="elr"><span class="sc">شعبة '+ar(r.sec)+'</span><span class="nm">'+esc(r.name)+(r.note?'<small>'+esc(r.note)+'</small>':'')+'</span></div>').join('')+'</div>';
   }).join('');
 }
