@@ -243,47 +243,73 @@
     var pend = null; try { pend = JSON.parse(sget(PEND) || 'null'); } catch (e) {}
     if (pend) { checkPending(pend); return; }
     var c = current(document), def = c.term || defTerm();
+    var F = flt();
     var gsel = GRADES.map(function (g) { return '<option' + (g === c.grade ? ' selected' : '') + '>' + g + '</option>'; }).join('');
+    var opt = function (v, t, cur) { return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(t) + '</option>'; };
     bd.innerHTML = '<div class="mu">المستخدم: ' + esc(sget('hmMkName') || '') + ' — <a href="#" id="hmMkOut">خروج</a></div>' +
-      '<div id="hmMkSum" class="s" style="margin-top:8px">جارٍ البحث عن الدرجات المحفوظة في بوابة المعلم…</div>' +
-      '<button class="btn" id="hmMkAllGo" disabled>نقل كل الدرجات المحفوظة وحفظها</button>' +
       '<div class="mu" style="margin-top:6px">' + TERMS[def] + ' — <a href="#" id="hmMkTerm">' + (def === '1' ? 'التبديل إلى الفصل الثاني' : 'التبديل إلى الفصل الأول') + '</a></div>' +
-      '<details style="margin-top:12px"><summary class="mu" style="cursor:pointer">خيارات أخرى (صف أو شعبة محددة)</summary>' +
+      '<div class="two" style="margin-top:8px"><div>الصف<select id="hmMkFG">' + opt('', 'الكل', F.g) + GRADES.map(function (g) { return opt(g, g, F.g); }).join('') + '</select></div>' +
+      '<div>الشعبة<select id="hmMkFS"></select></div></div>' +
+      '<div class="two"><div>المادة<select id="hmMkFJ">' + opt('', 'الكل', F.j) + SUBJECTS.map(function (x) { return opt(x, x, F.j); }).join('') + '</select></div>' +
+      '<div>الاختبار<select id="hmMkFE">' + opt('', 'الكل', F.e) + opt('cont', 'التقويم المستمر', F.e) + opt('final', 'امتحان نهاية الفصل', F.e) + '</select></div></div>' +
+      '<button class="btn g" id="hmMkFetch">جلب الدرجات المرصودة</button>' +
+      '<div id="hmMkSum" class="s" style="margin-top:8px;display:none"></div>' +
+      '<button class="btn" id="hmMkAllGo" disabled style="display:none">نقل الدرجات المحددة وحفظها</button>' +
+      '<details style="margin-top:12px"><summary class="mu" style="cursor:pointer">خيارات أخرى (اختيار شعب بعينها، أو تعبئة الصفحة الظاهرة)</summary>' +
       '<div class="two" style="margin-top:8px"><div>الفصل الدراسي<select id="hmMkT"><option value="1"' + (def === '1' ? ' selected' : '') + '>الفصل الأول</option><option value="2"' + (def === '2' ? ' selected' : '') + '>الفصل الثاني</option></select></div>' +
       '<div>الاختبار<select id="hmMkE"><option value="cont"' + (c.exam !== 'final' ? ' selected' : '') + '>التقويم المستمر</option><option value="final"' + (c.exam === 'final' ? ' selected' : '') + '>امتحان نهاية الفصل</option></select></div></div>' +
       '<div>الصف<select id="hmMkG">' + gsel + '</select></div>' +
       '<button class="btn g" id="hmMkGo">عرض الشعب والمواد</button>' +
       '<div class="s" style="margin-top:14px"><b>تعبئة الصفحة الظاهرة فقط</b><div class="mu">اختر في صفحة الوزارة الصف والفصل والاختبار والمادة والشعبة واضغط «عرض»، ثم اضغط هنا. تُملأ الدرجات في الصفحة لتراجعها، ثم تضغط أنت «حفظ».</div>' +
       '<button class="btn b" id="hmMkFill">تعبئة الصفحة الظاهرة</button></div></details>';
+    // الشعبة تتبع الصف: «الكل» فقط عند اختيار كل الصفوف
+    var secs = function () {
+      var g = $('hmMkFG').value, n = g ? (SECS[g] || 15) : 0, cur = flt().s, h = opt('', 'الكل', cur);
+      for (var i = 1; i <= n; i++) h += opt(String(i), ar(i), cur);
+      $('hmMkFS').innerHTML = h; $('hmMkFS').disabled = !g;
+    };
+    var keep = function () { sset(FLT, JSON.stringify({ g: $('hmMkFG').value, s: $('hmMkFS').value, j: $('hmMkFJ').value, e: $('hmMkFE').value })); };
+    secs();
+    $('hmMkFG').onchange = function () { $('hmMkFS').value = ''; keep(); secs(); keep(); hideSum(); };
+    ['hmMkFS', 'hmMkFJ', 'hmMkFE'].forEach(function (id) { $(id).onchange = function () { keep(); hideSum(); }; });
+    $('hmMkFetch').onclick = function () { keep(); pending(def, flt()); };
     $('hmMkOut').onclick = function (e) { e.preventDefault(); sset(TOK, null); loginView(''); };
     $('hmMkTerm').onclick = function (e) { e.preventDefault(); sset('hmMkTermSel', def === '1' ? '2' : '1'); start(); };
     $('hmMkGo').onclick = function () { list($('hmMkT').value, $('hmMkE').value, $('hmMkG').value); };
     $('hmMkFill').onclick = fillHere;
-    pending(def);
   }
+  function hideSum() { pending.seq = (pending.seq || 0) + 1; var a = $('hmMkSum'), b = $('hmMkAllGo'); if (a) a.style.display = 'none'; if (b) { b.style.display = 'none'; b.disabled = true; } }
+  // اختيارات الجلب (الصف، الشعبة، المادة، الاختبار)؛ القيمة الفارغة = الكل
+  var FLT = 'hmMkFlt';
+  var SECS = CFG.sections || { 'السابع': 8, 'الثامن': 8, 'التاسع': 6, 'العاشر': 15 };
+  function flt() { var f = null; try { f = JSON.parse(sget(FLT) || 'null'); } catch (e) {} f = f || {}; return { g: f.g || '', s: f.s || '', j: f.j || '', e: f.e || '' }; }
   function defTerm() { var t = sget('hmMkTermSel'); if (t === '1' || t === '2') return t; var m = new Date().getMonth(); return (m >= 7 || m === 0) ? '1' : '2'; }
   // كل ما حُفظ في بوابة المعلم ولم يُنقل بعد، لكل الصفوف والاختبارين في الفصل
-  function pending(term) {
+  function pending(term, F) {
+    F = F || { g: '', s: '', j: '', e: '' };
     var jobs = [];
-    GRADES.forEach(function (g) { ['cont', 'final'].forEach(function (e) { jobs.push({ g: g, e: e }); }); });
+    $('hmMkSum').style.display = ''; $('hmMkSum').innerHTML = '<span class="mu">جارٍ جلب الدرجات المرصودة من بوابة المعلم…</span>';
+    $('hmMkAllGo').style.display = ''; $('hmMkAllGo').disabled = true;
+    GRADES.filter(function (g) { return !F.g || g === F.g; }).forEach(function (g) { ['cont', 'final'].filter(function (e) { return !F.e || e === F.e; }).forEach(function (e) { jobs.push({ g: g, e: e }); }); });
     var seq = (pending.seq = (pending.seq || 0) + 1);
     limit(jobs, 3, function (j) {
       return tapi('moeMarks', term, j.e, j.g).then(function (L) { return (L || []).map(function (x) { x.exam = j.e; x.term = term; return x; }); });
     }).then(function (lists) {
       if (seq !== pending.seq || !$('hmMkSum')) return;
-      var all = [].concat.apply([], lists), todo = all.filter(function (x) { return x.saved && !x.moved; });
+      var all = [].concat.apply([], lists).filter(function (x) { return (!F.s || String(Number(x.section)) === F.s) && (!F.j || x.subj === F.j); }), todo = all.filter(function (x) { return x.saved && !x.moved; });
       var moved = all.filter(function (x) { return x.moved; }).length, notYet = all.filter(function (x) { return !x.saved; }).length;
-      var by = {}; todo.forEach(function (x) { var k = x.grade + ' — ' + EXAMS[x.exam]; by[k] = (by[k] || 0) + 1; });
+      var by = {}; todo.forEach(function (x) { var k = x.grade + ' ' + ar(x.section) + ' — ' + x.subj + ' — ' + EXAMS[x.exam]; by[k] = (by[k] || 0) + 1; });
+      var what = [F.g ? 'الصف ' + F.g : 'كل الصفوف', F.s ? 'الشعبة ' + ar(F.s) : '', F.j || '', F.e ? EXAMS[F.e] : 'الاختباران'].filter(Boolean).join(' — ');
       $('hmMkSum').innerHTML = todo.length
-        ? '<b>جاهزة للنقل: ' + ar(todo.length) + ' (شعبة ومادة)</b><ul><li>' + Object.keys(by).map(function (k) { return esc(k) + ': ' + ar(by[k]); }).join('</li><li>') + '</li></ul>' +
+        ? '<div class="mu">' + esc(what) + '</div><b>جاهزة للنقل: ' + ar(todo.length) + ' (شعبة ومادة)</b><ul style="max-height:220px;overflow:auto"><li>' + Object.keys(by).map(function (k) { return esc(k); }).join('</li><li>') + '</li></ul>' +
           '<div class="mu">نُقلت سابقًا: ' + ar(moved) + ' — لم يرصدها المعلمون بعد: ' + ar(notYet) + '</div>'
-        : '<b>لا توجد درجات جديدة للنقل.</b><div class="mu">نُقلت سابقًا: ' + ar(moved) + ' — لم يرصدها المعلمون بعد: ' + ar(notYet) + '</div>';
+        : '<div class="mu">' + esc(what) + '</div><b>لا توجد درجات جديدة للنقل.</b><div class="mu">نُقلت سابقًا: ' + ar(moved) + ' — لم يرصدها المعلمون بعد: ' + ar(notYet) + '</div>';
       var b = $('hmMkAllGo'); b.disabled = !todo.length;
       b.onclick = function () {
         if (!confirm('سيُدخَل ' + ar(todo.length) + ' كشفًا ويُحفظ في البوابة التعليمية واحدًا بعد الآخر. لا تغلق الصفحة حتى ينتهي. هل تبدأ؟')) return;
         run(term, null, todo);
       };
-    }).catch(function (e) { if (seq === pending.seq && $('hmMkSum') && sget(TOK)) { $('hmMkSum').innerHTML = '<span class="er">' + esc(e.message) + '</span> <a href="#" id="hmMkRetry">إعادة المحاولة</a>'; $('hmMkRetry').onclick = function (ev) { ev.preventDefault(); $('hmMkSum').innerHTML = '<span class="mu">جارٍ التحميل…</span>'; pending(term); }; } });
+    }).catch(function (e) { if (seq === pending.seq && $('hmMkSum') && sget(TOK)) { $('hmMkSum').innerHTML = '<span class="er">' + esc(e.message) + '</span> <a href="#" id="hmMkRetry">إعادة المحاولة</a>'; $('hmMkRetry').onclick = function (ev) { ev.preventDefault(); $('hmMkSum').innerHTML = '<span class="mu">جارٍ التحميل…</span>'; pending(term, F); }; } });
   }
 
   /* ---------- تعبئة الصفحة الظاهرة (يدوي) ---------- */
