@@ -712,7 +712,6 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
         <div class="field"><label for="mkExam">الاختبار</label><select class="ctl" id="mkExam"><option value="cont">التقويم المستمر</option><option value="final">امتحان نهاية الفصل</option></select></div>
       </div>
     </div>
-    <button class="svc hidden" id="mkPendGo" type="button" style="margin:14px 0 0;width:100%;border:0;font:inherit;text-align:right;cursor:pointer"><span class="n">٪</span><b>متابعة رصد الدرجات<small>إحصائية الشعب والمواد التي لم تُرصد درجاتها</small></b></button>
     <div class="two hidden" id="mkGWrap" style="margin-top:22px">
       <div class="field"><label for="mkGrade">الصف</label><select class="ctl" id="mkGrade"></select></div>
       <div class="field"><label for="mkSec">الشعبة</label><select class="ctl" id="mkSec"></select></div>
@@ -2027,7 +2026,6 @@ $('goMarks').onclick=()=>{
   if(!MK.term){ let t='',x=''; try{ t=sessionStorage.getItem('absMkTerm')||''; x=sessionStorage.getItem('absMkExam')||''; }catch(e){}
     $('mkTerm').value=t||mkDefTerm(); $('mkExam').value=x||'cont'; }
   mkOnlyCont();
-  $('mkPendGo').classList.toggle('hidden',!(S.mkStats&&!S.viewAs));
   show('marksView'); mkLoad();
 };
 $('mkTerm').onchange=$('mkExam').onchange=()=>{ store('absMkTerm',$('mkTerm').value); store('absMkExam',$('mkExam').value); mkLoad(); };
@@ -2289,7 +2287,6 @@ function apRender(){
 var MP={data:{},grade:'',seq:0};
 const MP_G=['السابع','الثامن','التاسع','العاشر'];
 const MP_X={cont:'التقويم',final:'الامتحان'};
-$('mkPendGo').onclick=()=>{ if(!$('mpT').dataset.set){ $('mpT').value=$('mkTerm').value||mkDefTerm(); $('mpT').dataset.set='1'; } show('mkPendView'); mpLoad(); };
 $('mpBack').onclick=()=>show('marksView');
 $('mpT').onchange=()=>mpLoad();
 $('mpX').onchange=()=>mpRender();
