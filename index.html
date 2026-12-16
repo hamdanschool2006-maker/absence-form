@@ -751,7 +751,7 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
       <div class="field"><label for="apX">الاختبار</label><select class="ctl" id="apX"><option value="">التقويم والامتحان</option><option value="cont">التقويم المستمر</option><option value="final">امتحان نهاية الفصل</option></select></div>
     </div>
     <div id="apWrap" style="margin-top:14px"><div class="empty">جارٍ التحميل…</div></div>
-    <button class="btn hidden" id="apImg" type="button" style="margin-top:10px;width:100%">حفظ الإحصائية كصورة</button>
+    <div class="two hidden" id="apImg" style="margin-top:10px"><button class="btn" id="apImgC" type="button">صورة التقويم المستمر</button><button class="btn" id="apImgF" type="button">صورة امتحان نهاية الفصل</button></div>
     <button class="btn hidden" id="apRe" type="button" style="margin-top:10px;width:100%">تحديث</button>
     <button class="back" data-home>› رجوع للخلف</button>
   </section>
@@ -2166,71 +2166,87 @@ $('apX').onchange=()=>apRender();
 /* حفظ الإحصائية صورة PNG (دون أسماء المعلمين): لكل اختبار ثم كل صف، جدول بالمواد والشعب المرصودة وعددها وما نُقل */
 const AP_SO=['التربية الإسلامية','اللغة العربية','اللغة الإنجليزية','الرياضيات','العلوم','الأحياء','الفيزياء','الكيمياء','الدراسات الاجتماعية','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية','تقنية المعلومات','المهارات الحياتية'];
 const AP_XN={cont:'التقويم المستمر',final:'امتحان نهاية الفصل'};
-$('apImg').onclick=async()=>{
-  const all=AP.data[$('apT').value]; if(!all) return;
-  const x=$('apX').value, rows=all.filter(r=>!x||r[0]===x); if(!rows.length) return;
-  const b=$('apImg'); b.disabled=true;
+/* صورتان عموديتان ٩:١٦ (١٠٨٠×١٩٢٠ بدقة ×٢)، واحدة للتقويم المستمر وأخرى لامتحان نهاية الفصل، دون أسماء المعلمين:
+ سطر لكل شعبة وعمود لكل مادة؛ «منقولة» = نُقلت إلى البوابة التعليمية، ✔ = رُصدت ولم تُنقل، ✗ = لم تُرصد، — = لا تنطبق.
+ ما يُدرَّس لكل شعبة من getMarksPending (صلاحية mkStats، ولصاحب الصلاحيات دائمًا)، والنقل من getMarksApproval. */
+async function apImage(ex){
+  const t=$('apT').value, btn=$('apImg'+(ex==='cont'?'C':'F'));
+  btn.disabled=true; const old=btn.textContent; btn.textContent='جارٍ التجهيز…';
   try{
-    try{ await document.fonts.load('700 30px Amiri'); await document.fonts.load('700 20px Tajawal'); await document.fonts.load('400 20px Tajawal'); }catch(e){}
-    const SC=2, W=1080, M=40, CW=W-2*M, cv=document.createElement('canvas'); cv.width=W*SC; cv.height=9000*SC;
+    if(!AP.data[t]) AP.data[t]=(await call('getMarksApproval',S.token,t)).rows||[];
+    if(!MP.data[t]) MP.data[t]=(await call('getMarksPending',S.token,t)).rows||[];
+    const pend=MP.data[t], appr=AP.data[t], xi=ex==='cont'?4:5;
+    const moved={}; appr.forEach(r=>{ if(r[0]===ex) moved[r[1]+'|'+r[2]+'|'+r[3]]=r[6]?2:1; });
+    const cell={}, secs={}, subs={};
+    pend.forEach(r=>{ const k=r[0]+'|'+r[1]; secs[k]=[r[0],r[1]]; if(r[xi]<0) return; subs[r[2]]=1;
+      const m=moved[r[0]+'|'+r[1]+'|'+r[2]]; cell[k+'|'+r[2]]=m===2?'M':(m===1||r[xi]===1)?'S':'N'; });
+    const SB=Object.keys(subs).sort((a,b)=>{ const i=AP_SO.indexOf(a),j=AP_SO.indexOf(b); return (i<0?99:i)-(j<0?99:j)||a.localeCompare(b,'ar'); });
+    const ordG=g=>{ const i=AP_G.indexOf(g); return i<0?9:i; };
+    const RW=Object.values(secs).sort((a,b)=>(ordG(a[0])-ordG(b[0]))||((+a[1])-(+b[1])));
+    if(!SB.length||!RW.length) throw new Error('لا توجد مواد لهذا الاختبار في الجدول المدرسي.');
+    try{ await document.fonts.load('800 40px Tajawal'); await document.fonts.load('700 20px Tajawal'); await document.fonts.load('400 20px Tajawal'); }catch(e){}
+    const SC=2, W=1080, H=1920, M=24, cv=document.createElement('canvas'); cv.width=W*SC; cv.height=H*SC;
     const c=cv.getContext('2d'); c.scale(SC,SC); c.direction='rtl'; c.textBaseline='middle';
-    const C={bg:'#f4ecdf',card:'#fffaf2',ink:'#2a2118',mu:'#6f624f',mar:'#7a2630',soft:'#f3e2df',gr:'#0f6b47',line:'#e4d6bf',gold:'#9a6a00'};
-    const F=(w,z,f)=>(w?'700 ':'400 ')+z+'px '+(f||'Tajawal, Tahoma, Arial, sans-serif');
-    const rr=(x0,y0,w,h,r,fill)=>{ c.beginPath(); c.moveTo(x0+r,y0); c.arcTo(x0+w,y0,x0+w,y0+h,r); c.arcTo(x0+w,y0+h,x0,y0+h,r); c.arcTo(x0,y0+h,x0,y0,r); c.arcTo(x0,y0,x0+w,y0,r); c.closePath(); c.fillStyle=fill; c.fill(); };
-    const T=(t,xr,y0,font,col,al)=>{ c.font=font; c.fillStyle=col; c.textAlign=al||'right'; c.fillText(t,xr,y0); };
-    const wrap=(t,w,font)=>{ c.font=font; const parts=t.split('، '), L=[]; let cur=''; parts.forEach(p=>{ const n=cur?cur+'، '+p:p; if(c.measureText(n).width>w&&cur){ L.push(cur+'،'); cur=p; } else cur=n; }); if(cur) L.push(cur); return L; };
-    const termN=$('apT').value==='1'?'الفصل الدراسي الأول':'الفصل الدراسي الثاني';
-    const now=muscatNow?muscatNow():new Date(); const pad=n=>String(n).padStart(2,'0');
-    const stamp=ar(now.getUTCDate?(now.getUTCDate()+'/'+(now.getUTCMonth()+1)+'/'+now.getUTCFullYear()+' الساعة '+pad(now.getUTCHours())+':'+pad(now.getUTCMinutes())):'');
-    c.fillStyle=C.bg; c.fillRect(0,0,W,9000);
-    // الترويسة
-    rr(M,M,CW,150,22,C.mar);
-    T('مدرسة الشيخ حمدان بن خميس اليوسفي (٧-١٠) صباحي',W-M-28,M+40,F(1,26,'Amiri, serif'),'#fff');
-    T('إحصائية رصد الدرجات في بوابة المعلم',W-M-28,M+86,F(1,30,'Amiri, serif'),'#fff');
-    T(termN+' — '+(x?AP_XN[x]:'التقويم المستمر وامتحان نهاية الفصل')+' — '+stamp,W-M-28,M+126,F(0,18),'#f3e2df');
-    let y=M+180;
-    // الأرقام
-    const nM=rows.filter(r=>r[6]).length, nG=new Set(rows.map(r=>r[1])).size;
-    const boxes=[[rows.length,'شعبة ومادة رُصدت',C.mar],[nM,'نُقلت إلى البوابة التعليمية',C.gr],[rows.length-nM,'لم تُنقل بعد',C.gold],[nG,'صفوف فيها رصد',C.mar]];
-    const bw=(CW-3*14)/4;
-    boxes.forEach((bx,i)=>{ const x0=W-M-(i+1)*bw-i*14; rr(x0,y,bw,96,16,C.card); T(ar(bx[0]),x0+bw/2,y+38,F(1,36),bx[2],'center'); T(bx[1],x0+bw/2,y+74,F(1,16),C.mu,'center'); });
-    y+=122;
-    const cols=[[230,'المادة'],[0,'الشعب المرصودة'],[110,'العدد'],[150,'نُقلت']]; cols[1][0]=CW-230-110-150;
-    const ord=g=>{ const i=AP_G.indexOf(g); return i<0?9:i; };
-    ['cont','final'].filter(e=>rows.some(r=>r[0]===e)).forEach(e=>{
-      const R=rows.filter(r=>r[0]===e);
-      rr(M,y,CW,52,14,C.soft); T(AP_XN[e]+' — '+ar(R.length)+' شعبة ومادة، نُقل منها '+ar(R.filter(r=>r[6]).length),W-M-20,y+27,F(1,22),C.mar); y+=66;
-      [...new Set(R.map(r=>r[1]))].sort((a,b)=>ord(a)-ord(b)).forEach(g=>{
-        const GR=R.filter(r=>r[1]===g), subs=[...new Set(GR.map(r=>r[3]))].sort((a,b)=>{ const i=AP_SO.indexOf(a),j=AP_SO.indexOf(b); return (i<0?99:i)-(j<0?99:j)||a.localeCompare(b,'ar'); });
-        T('الصف '+g,W-M-6,y+18,F(1,24,'Amiri, serif'),C.ink); { const nS=new Set(GR.map(r=>r[2])).size; T('شعب فيها رصد: '+ar(nS)+'، والمواد المرصودة فيها: '+ar(GR.length),M+6,y+18,F(0,16),C.mu,'left'); } y+=42;
-        // رأس الجدول
-        const top=y; rr(M,y,CW,44,12,C.mar); c.fillStyle=C.mar; c.fillRect(M,y+22,CW,22); let xr=W-M;
-        cols.forEach(cl=>{ T(cl[1],xr-cl[0]/2,y+23,F(1,17),'#fff','center'); xr-=cl[0]; }); y+=44;
-        subs.forEach((sb,k)=>{
-          const SR=GR.filter(r=>r[3]===sb).sort((a,b)=>(+a[2])-(+b[2])), mv=SR.filter(r=>r[6]).length;
-          const lines=wrap(SR.map(r=>ar(r[2])).join('، '),cols[1][0]-30,F(0,18)), h=Math.max(46,lines.length*28+18);
-          c.fillStyle=k%2?'#fbf4e8':C.card; c.fillRect(M,y,CW,h);
-          c.fillStyle=C.line; c.fillRect(M,y,CW,1);
-          let xr2=W-M;
-          T(sb,xr2-14,y+h/2,F(1,18),C.ink); xr2-=cols[0][0];
-          lines.forEach((ln,i)=>T(ln,xr2-14,y+h/2-(lines.length-1)*14+i*28,F(0,18),C.ink)); xr2-=cols[1][0];
-          T(ar(SR.length),xr2-cols[2][0]/2,y+h/2,F(1,20),C.mar,'center'); xr2-=cols[2][0];
-          T(mv===SR.length?'✔ كلها':mv?ar(mv)+' من '+ar(SR.length):'لا',xr2-cols[3][0]/2,y+h/2,F(1,17),mv===SR.length?C.gr:mv?C.gold:C.mar,'center');
-          y+=h;
-        });
-        c.strokeStyle=C.line; c.lineWidth=1; c.strokeRect(M+.5,top+.5,CW-1,y-top-1); y+=24;
-      });
-      y+=8;
+    const C={bg:'#ffffff',ink:'#2a2118',mu:'#6f624f',mar:'#7a2630',gr:'#0f7a3a',red:'#c0392b',line:'#e2d5c3',alt:'#fbf7f1',hd:'#7a2630',na:'#b9ad9c'};
+    const F=(w,z)=>(w==2?'800 ':w?'700 ':'400 ')+z+'px Tajawal, Tahoma, Arial, sans-serif';
+    const T=(tx,x0,y0,font,col,al)=>{ c.font=font; c.fillStyle=col; c.textAlign=al||'center'; c.fillText(tx,x0,y0); };
+    const fit=(tx,w,z,wt)=>{ let f=z; c.font=F(wt,f); while(f>9&&c.measureText(tx).width>w){ f--; c.font=F(wt,f); } return F(wt,f); };
+    c.fillStyle=C.bg; c.fillRect(0,0,W,H);
+    // الترويسة: عنوان عريض كبير
+    c.fillStyle=C.mar; c.fillRect(0,0,W,132);
+    T('إحصائية رصد الدرجات',W-M,48,F(2,46),'#fff','right');
+    T(AP_XN[ex],W-M,104,F(2,36),'#f6d9a0','right');
+    const now=muscatNow(); T(ar(now.getUTCDate()+'/'+(now.getUTCMonth()+1)+'/'+now.getUTCFullYear()),M,48,F(1,20),'#fff','left');
+    const termN=t==='1'?'الفصل الدراسي الأول':'الفصل الدراسي الثاني';
+    T('الصفوف السابع والثامن والتاسع والعاشر — '+termN,W-M,164,F(1,24),C.ink,'right');
+    T('مدرسة الشيخ حمدان بن خميس اليوسفي (٧-١٠) صباحي — من بوابة المعلم',W-M,194,F(0,16),C.mu,'right');
+    // الجدول
+    const top=214, hdH=70, legH=250, nR=RW.length+2, rowH=Math.max(22,Math.min(42,Math.floor((H-top-hdH-legH)/nR)));
+    const lw=104, cw=(W-2*M-lw)/SB.length, xr=j=>W-M-lw-j*cw;   // حد العمود j من اليمين
+    c.fillStyle=C.hd; c.fillRect(M,top,W-2*M,hdH);
+    T('الصف / الشعبة',W-M-lw/2,top+hdH/2,F(1,15),'#fff');
+    SB.forEach((sb,j)=>{ const wd=sb.split(' '), cx=xr(j)-cw/2;
+      if(wd.length>1){ T(wd[0],cx,top+hdH/2-11,fit(wd[0],cw-6,15,1),'#fff'); T(wd.slice(1).join(' '),cx,top+hdH/2+12,fit(wd.slice(1).join(' '),cw-6,15,1),'#fff'); }
+      else T(sb,cx,top+hdH/2,fit(sb,cw-6,15,1),'#fff'); });
+    let y=top+hdH; const fz=Math.min(17,rowH*0.5);
+    const tot={S:{},M:{},need:{}};
+    RW.forEach((r,i)=>{
+      if(i&&RW[i-1][0]!==r[0]){ c.fillStyle=C.mar; c.fillRect(M,y-1.5,W-2*M,3); }
+      c.fillStyle=i%2?C.alt:'#fff'; c.fillRect(M,y+(i&&RW[i-1][0]!==r[0]?1.5:0),W-2*M,rowH-(i&&RW[i-1][0]!==r[0]?1.5:0));
+      T(r[0].replace('ال','')+' '+ar(r[1]),W-M-10,y+rowH/2,F(1,fz),C.ink,'right');
+      SB.forEach((sb,j)=>{ const v=cell[r[0]+'|'+r[1]+'|'+sb], cx=xr(j)-cw/2;
+        if(!v){ T('—',cx,y+rowH/2,F(0,fz),C.na); return; }
+        tot.need[sb]=(tot.need[sb]||0)+1;
+        if(v==='M'){ tot.M[sb]=(tot.M[sb]||0)+1; tot.S[sb]=(tot.S[sb]||0)+1; T('منقولة',cx,y+rowH/2,fit('منقولة',cw-6,Math.min(15,fz),1),C.gr); }
+        else if(v==='S'){ tot.S[sb]=(tot.S[sb]||0)+1; T('✔',cx,y+rowH/2,F(1,fz+2),C.gr); }
+        else T('✗',cx,y+rowH/2,F(1,fz+2),C.red); });
+      c.fillStyle=C.line; c.fillRect(M,y+rowH-1,W-2*M,1);
+      y+=rowH;
     });
-    if(!x&&!rows.some(r=>r[0]==='final')){ T('لم يُرصد امتحان نهاية الفصل بعد.',W-M-6,y+10,F(1,18),C.mu); y+=40; }
-    T('بوابة المعلم — مدرسة الشيخ حمدان بن خميس اليوسفي',W/2,y+16,F(0,15),C.mu,'center'); y+=46;
-    const out=document.createElement('canvas'); out.width=W*SC; out.height=Math.ceil(y*SC);
-    out.getContext('2d').drawImage(cv,0,0);
-    const blob=await new Promise(res=>out.toBlob(res,'image/png'));
-    await deliverFile(blob,'Marks-Stats-T'+$('apT').value+(x?'-'+x:'')+'.png'); toast('تم حفظ الإحصائية صورةً في جهازك.');
-  }catch(e){ toast('تعذّر حفظ الصورة: '+msg(e),true); }
-  finally{ b.disabled=false; }
-};
+    // سطرا المجموع
+    c.fillStyle=C.mar; c.fillRect(M,y-1.5,W-2*M,3);
+    [['رُصدت','S'],['نُقلت','M']].forEach(([lb,k])=>{
+      c.fillStyle='#f3e2df'; c.fillRect(M,y+1,W-2*M,rowH-1);
+      T(lb,W-M-10,y+rowH/2,F(2,fz),C.mar,'right');
+      SB.forEach((sb,j)=>{ const n=tot[k][sb]||0, d=tot.need[sb]||0; { const tx=ar(n)+' من '+ar(d); T(tx,xr(j)-cw/2,y+rowH/2,fit(tx,cw-6,Math.min(16,fz),1),n===d&&d?C.gr:C.mar); } });
+      c.fillStyle=C.line; c.fillRect(M,y+rowH-1,W-2*M,1); y+=rowH;
+    });
+    // خطوط الأعمدة والإطار
+    c.fillStyle=C.line; for(let j=0;j<=SB.length;j++) c.fillRect(xr(j)-0.5,top+hdH,1,y-top-hdH);
+    c.strokeStyle='#cdbba3'; c.lineWidth=1; c.strokeRect(M+.5,top+.5,W-2*M-1,y-top-1);
+    // مفتاح الرموز والملاحظة
+    let ly=y+34;
+    const leg=[['منقولة',C.gr,'رُصدت ونُقلت إلى البوابة التعليمية.'],['✔',C.gr,'رُصدت وحُفظت في بوابة المعلم، ولم تُنقل بعد.'],['✗',C.red,'لم تُرصد بعد.'],['—',C.na,'المادة لا تُدرَّس لهذه الشعبة أو ليس لها هذا الاختبار.'],['رُصدت / نُقلت',C.mar,'آخر سطرين: عدد الشعب التي رُصدت أو نُقلت من عدد شعب المادة.']];
+    leg.forEach(([k,col,tx])=>{ c.font=F(1,19); const kw=c.measureText(k).width; T(k,W-M,ly,F(1,19),col,'right'); T(': '+tx,W-M-kw-4,ly,F(0,18),C.ink,'right'); ly+=32; });
+    c.fillStyle='#fdf1e3'; const nt='ملاحظة: إذا نُقلت درجات الشعبة إلى البوابة التعليمية فلا يمكن تعديلها في بوابة المعلم.';
+    c.fillRect(M,ly-6,W-2*M,40); c.fillStyle=C.mar; c.fillRect(W-M-5,ly-6,5,40); T(nt,W-M-16,ly+14,fit(nt,W-2*M-30,19,2),C.mar,'right');
+    const blob=await new Promise(res=>cv.toBlob(res,'image/png'));
+    await deliverFile(blob,'Marks-'+(ex==='cont'?'Cont':'Final')+'-T'+t+'.png'); toast('تم حفظ الصورة في جهازك.');
+  }catch(e){ toast(msg(e),true); }
+  finally{ btn.disabled=false; btn.textContent=old; }
+}
+$('apImgC').onclick=()=>apImage('cont');
+$('apImgF').onclick=()=>apImage('final');
 $('apRe').onclick=()=>{ delete AP.data[$('apT').value]; apLoad(); };
 async function apLoad(){
   const t=$('apT').value, seq=++AP.seq;
@@ -2242,7 +2258,7 @@ function apRender(){
   const all=AP.data[$('apT').value]; if(!all) return;
   const x=$('apX').value, rows=all.filter(r=>!x||r[0]===x);
   $('apRe').classList.remove('hidden');
-  $('apImg').classList.toggle('hidden',!rows.length);
+  $('apImg').classList.remove('hidden');
   if(!rows.length){ $('apWrap').innerHTML='<div class="empty">لم يرصد أحد درجات '+(x==='cont'?'التقويم المستمر':x==='final'?'امتحان نهاية الفصل':'')+' في هذا الفصل بعد.</div>'; return; }
   const ord=r=>(AP_G.indexOf(r[1])<0?9:AP_G.indexOf(r[1]))*100+(+r[2]||0);
   const G={}; rows.forEach(r=>{ const k=r[4]+'|'+r[3]+'|'+r[0]; (G[k]=G[k]||{t:r[4],s:r[3],x:r[0],L:[]}).L.push(r); });
