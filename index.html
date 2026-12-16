@@ -2190,6 +2190,11 @@ async function apImage(ex){
     const C={bg:'#ffffff',ink:'#2a2118',mu:'#6f624f',mar:'#7a2630',gr:'#0f7a3a',red:'#c0392b',line:'#e2d5c3',alt:'#fbf7f1',hd:'#7a2630',na:'#b9ad9c'};
     const F=(w,z)=>(w==2?'800 ':w?'700 ':'400 ')+z+'px Tajawal, Tahoma, Arial, sans-serif';
     const T=(tx,x0,y0,font,col,al)=>{ c.font=font; c.fillStyle=col; c.textAlign=al||'center'; c.fillText(tx,x0,y0); };
+    // علامتا ✔ و✗ تُرسمان خطوطًا لا حروفًا: في iPhone يظهر حرف ✔ رمزًا تعبيريًا أسود لا يأخذ اللون
+    const mk=(kind,cx,cy,z,col)=>{ c.save(); c.strokeStyle=col; c.lineWidth=Math.max(2.5,z*0.16); c.lineCap='round'; c.lineJoin='round'; c.beginPath(); const h=z*0.42;
+      if(kind==='ok'){ c.moveTo(cx-h,cy); c.lineTo(cx-h*0.25,cy+h*0.7); c.lineTo(cx+h,cy-h*0.75); }
+      else { const d=h*0.7; c.moveTo(cx-d,cy-d); c.lineTo(cx+d,cy+d); c.moveTo(cx+d,cy-d); c.lineTo(cx-d,cy+d); }
+      c.stroke(); c.restore(); };
     const fit=(tx,w,z,wt)=>{ let f=z; c.font=F(wt,f); while(f>9&&c.measureText(tx).width>w){ f--; c.font=F(wt,f); } return F(wt,f); };
     c.fillStyle=C.bg; c.fillRect(0,0,W,H);
     // الترويسة: عنوان عريض كبير
@@ -2218,8 +2223,8 @@ async function apImage(ex){
         if(!v){ T('—',cx,y+rowH/2,F(0,fz),C.na); return; }
         tot.need[sb]=(tot.need[sb]||0)+1;
         if(v==='M'){ tot.M[sb]=(tot.M[sb]||0)+1; tot.S[sb]=(tot.S[sb]||0)+1; T('منقولة',cx,y+rowH/2,fit('منقولة',cw-6,Math.min(15,fz),1),C.gr); }
-        else if(v==='S'){ tot.S[sb]=(tot.S[sb]||0)+1; T('✔',cx,y+rowH/2,F(1,fz+2),C.gr); }
-        else T('✗',cx,y+rowH/2,F(1,fz+2),C.red); });
+        else if(v==='S'){ tot.S[sb]=(tot.S[sb]||0)+1; mk('ok',cx,y+rowH/2,fz+4,C.gr); }
+        else mk('no',cx,y+rowH/2,fz+4,C.red); });
       c.fillStyle=C.line; c.fillRect(M,y+rowH-1,W-2*M,1);
       y+=rowH;
     });
@@ -2237,7 +2242,7 @@ async function apImage(ex){
     // مفتاح الرموز والملاحظة
     let ly=y+34;
     const leg=[['منقولة',C.gr,'رُصدت ونُقلت إلى البوابة التعليمية.'],['✔',C.gr,'رُصدت وحُفظت في بوابة المعلم، ولم تُنقل بعد.'],['✗',C.red,'لم تُرصد بعد.'],['—',C.na,'المادة لا تُدرَّس لهذه الشعبة أو ليس لها هذا الاختبار.'],['رُصدت / نُقلت',C.mar,'آخر سطرين: عدد الشعب التي رُصدت أو نُقلت من عدد شعب المادة.']];
-    leg.forEach(([k,col,tx])=>{ c.font=F(1,19); const kw=c.measureText(k).width; T(k,W-M,ly,F(1,19),col,'right'); T(': '+tx,W-M-kw-4,ly,F(0,18),C.ink,'right'); ly+=32; });
+    leg.forEach(([k,col,tx])=>{ c.font=F(1,19); const kw=(k==='✔'||k==='✗')?22:c.measureText(k).width; if(k==='✔') mk('ok',W-M-11,ly,22,col); else if(k==='✗') mk('no',W-M-11,ly,22,col); else T(k,W-M,ly,F(1,19),col,'right'); T(': '+tx,W-M-kw-4,ly,F(0,18),C.ink,'right'); ly+=32; });
     c.fillStyle='#fdf1e3'; const nt='ملاحظة: إذا نُقلت درجات الشعبة إلى البوابة التعليمية فلا يمكن تعديلها في بوابة المعلم.';
     c.fillRect(M,ly-6,W-2*M,40); c.fillStyle=C.mar; c.fillRect(W-M-5,ly-6,5,40); T(nt,W-M-16,ly+14,fit(nt,W-2*M-30,19,2),C.mar,'right');
     const blob=await new Promise(res=>cv.toBlob(res,'image/png'));
