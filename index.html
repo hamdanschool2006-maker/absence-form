@@ -247,6 +247,14 @@ html[data-skin="night"] .pmall[aria-expanded="true"]{color:#1a1406}
 .mptab th{background:var(--maroon);color:#fff;font-weight:700;padding:7px 4px;font-size:13px}
 .mptab td{padding:7px 4px;text-align:center;border-top:1px solid var(--border)}
 .mptab td:first-child{font-weight:700}
+.aptab td{vertical-align:top;line-height:1.5}
+.aptab td.sc{font-size:13.5px;text-align:right}
+.aptab .ok{color:#0f6b47;font-weight:700}
+.aptab .wt{color:var(--maroon);font-weight:700}
+.aptab .pt{color:#9a6a00;font-weight:700}
+.aptab small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+html[data-skin="night"] .aptab th{color:#1b1b1b}
+.apnote{background:var(--card);border-radius:14px;padding:10px 12px;font-size:13.5px;line-height:1.7;margin:0 0 12px}
 .mptab td.z{color:#0f6b47;font-weight:700}
 .mptab td.n{color:var(--maroon);font-weight:700}
 .mpc{background:var(--card);border-radius:16px;padding:10px 12px;margin-bottom:8px;box-shadow:0 3px 12px rgba(90,70,40,.05)}
@@ -598,6 +606,10 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>
         <b>إدارة الصلاحيات</b><small>صلاحيات السجلات وعرض صفحة معلم والنقل التلقائي والإشعارات</small>
       </button>
+      <button class="tile hidden" id="goMkAp">
+        <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></span>
+        <b>اعتماد الدرجات</b><small>من رصد درجات التقويم والامتحان، وما نُقل منها إلى البوابة التعليمية</small>
+      </button>
       <button class="tile" id="goSys">
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><circle cx="17.5" cy="17.5" r="3.2"/><path d="M19.8 19.8L22 22"/></svg></span>
         <b>الأنظمة</b><small>البوابة التعليمية، نور، البريد، مورد، إجادة، منظرة</small>
@@ -729,6 +741,18 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
     <div id="mpWrap"><div class="empty">جارٍ التحميل…</div></div>
     <button class="btn hidden" id="mpXls" type="button" style="margin-top:10px;width:100%">حفظ الإحصائية في جهازك (Excel)</button>
     <button class="back" id="mpBack">› رجوع للخلف</button>
+  </section>
+
+  <!-- اعتماد الدرجات (صاحب الصلاحيات فقط): من رصد وما نُقل، لكل معلم ومادة واختبار -->
+  <section id="mkApView" class="hidden">
+    <h2 class="title">اعتماد الدرجات</h2>
+    <div class="two">
+      <div class="field"><label for="apT">الفصل الدراسي</label><select class="ctl" id="apT"><option value="1">الفصل الأول</option><option value="2">الفصل الثاني</option></select></div>
+      <div class="field"><label for="apX">الاختبار</label><select class="ctl" id="apX"><option value="">التقويم والامتحان</option><option value="cont">التقويم المستمر</option><option value="final">امتحان نهاية الفصل</option></select></div>
+    </div>
+    <div id="apWrap" style="margin-top:14px"><div class="empty">جارٍ التحميل…</div></div>
+    <button class="btn hidden" id="apRe" type="button" style="margin-top:10px;width:100%">تحديث</button>
+    <button class="back" data-home>› رجوع للخلف</button>
   </section>
 
   <!-- رصد درجات شعبة -->
@@ -1097,7 +1121,7 @@ async function doLogin(){
 }
 $('loginBtn').onclick=doLogin;
 $('pass').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
-const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','eduView','ttView','myTTView','genTTView','rosterView','phoneView','reportView','notifyView','marksView','marksEntryView','calView','permView','examView','examTTView','examLogView','examAbsView','mkPendView'];
+const VIEWS=['loginView','homeView','absView','recordView','logView','statsView','sysView','eduView','ttView','myTTView','genTTView','rosterView','phoneView','reportView','notifyView','marksView','marksEntryView','calView','permView','examView','examTTView','examLogView','examAbsView','mkPendView','mkApView'];
 function show(v){ VIEWS.forEach(x=>$(x).classList.toggle('hidden',x!==v)); window.scrollTo(0,0); navSync(v); if(v==='homeView'){ try{ mkGate(); }catch(e){} try{ calBanner(); }catch(e){} } }
 /* زر الرجوع في الهاتف (أو إيماءة الرجوع): يعود داخل البوابة خطوة للخلف بدل الخروج منها */
 let NAV_GUARD=false, NAV_IGNORE=false, NAV_POP=false;
@@ -1120,7 +1144,7 @@ window.addEventListener('popstate',()=>{
   const now=curView();
   if(now&&now!=='homeView'&&now!=='loginView'){ try{ history.pushState({bm:1},''); NAV_GUARD=true; }catch(e){} }
 });
-function logoutLocal(){ try{ localStorage.removeItem('absMkOnlyCont'); }catch(e){} S.permAdmin=false; store('absPerm',null); S.examAbs=false; store('absExAbs',null); S.noSys=false; store('absNoSys',null); S.mkStats=false; store('absMkStats',null); MP.data={}; $('goSys').classList.remove('hidden'); PM=null; $('goPerm').classList.add('hidden'); S.marksAll=false; store('absMkAll',null); mkCClear(); MK.list=null; MK.cur=null; $('mkList').innerHTML=''; S.notify=false; store('absNotify',null); if($('ntWrap')) $('ntWrap').innerHTML=''; S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
+function logoutLocal(){ try{ localStorage.removeItem('absMkOnlyCont'); }catch(e){} S.permAdmin=false; store('absPerm',null); S.examAbs=false; store('absExAbs',null); S.noSys=false; store('absNoSys',null); S.mkStats=false; store('absMkStats',null); MP.data={}; $('goSys').classList.remove('hidden'); PM=null; $('goPerm').classList.add('hidden'); $('goMkAp').classList.add('hidden'); AP.data={}; S.marksAll=false; store('absMkAll',null); mkCClear(); MK.list=null; MK.cur=null; $('mkList').innerHTML=''; S.notify=false; store('absNotify',null); if($('ntWrap')) $('ntWrap').innerHTML=''; S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
 // «رجوع للخلف» في رصد الغياب: من قائمة الطلاب يعود لاختيار الصف والشعبة، ومن الاختيار يعود للرئيسية
 $('recBack').onclick=()=>{
   if($('listWrap').innerHTML.trim()){
@@ -1197,6 +1221,7 @@ function startApp(){
   $('goStats').classList.toggle('hidden',!S.canStats);
   $('goNotify').classList.toggle('hidden',!S.notify);
   $('goPerm').classList.toggle('hidden',!S.permAdmin);
+  $('goMkAp').classList.toggle('hidden',!S.permAdmin);
   $('goSys').classList.toggle('hidden',!!S.noSys);
   const sd=$('stDate'); sd.max=S.today; if(!sd.value) sd.value=S.today; stShowDay();
   fillGrades();
@@ -2126,6 +2151,47 @@ async function mkRepXlsx(r,g,sec){
   const order=['[Content_Types].xml','_rels/.rels','xl/workbook.xml','xl/_rels/workbook.xml.rels','xl/styles.xml'].concat(sheets.map((nm,i)=>'xl/worksheets/sheet'+(i+1)+'.xml'));
   const ordered={}; order.forEach(k=>ordered[k]=files[k]);
   await deliverFile(zipStore(ordered,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),'Marks-T'+r.term+'-G'+(MK_GNUM[g]||'')+'-'+(sec?'S'+sec:'All')+'.xlsx');
+}
+/* ---------- اعتماد الدرجات (getMarksApproval): لصاحب الصلاحيات فقط ----------
+ السطر: [الاختبار، الصف، الشعبة، المادة، من رصد، وقت الحفظ، نُقلت 1/0، من نقلها، وقت النقل] */
+var AP={data:{},seq:0};
+const AP_G=['السابع','الثامن','التاسع','العاشر'];
+const apN=n=>n===1?'شعبة واحدة':n===2?'شعبتان':ar(n)+(n<=10?' شعب':' شعبة');
+const apD=d=>{ const m=/^(\d{4})-(\d{2})-(\d{2})\s*(\d{2}:\d{2})?/.exec(d||''); return m?'يوم '+ar((+m[3])+'/'+(+m[2]))+(m[4]?' الساعة '+ar(m[4]):''):esc(d); };
+const apGN=g=>{ const i=AP_G.indexOf(g); return i<0?g:String(i+7); };
+$('goMkAp').onclick=()=>{ if(!S.permAdmin) return; if(!$('apT').dataset.set){ $('apT').value=mkDefTerm(); $('apT').dataset.set='1'; } show('mkApView'); apLoad(); };
+$('apT').onchange=()=>apLoad();
+$('apX').onchange=()=>apRender();
+$('apRe').onclick=()=>{ delete AP.data[$('apT').value]; apLoad(); };
+async function apLoad(){
+  const t=$('apT').value, seq=++AP.seq;
+  if(AP.data[t]) apRender(); else { $('apWrap').innerHTML='<div class="empty">جارٍ التحميل…</div>'; $('apRe').classList.add('hidden'); }
+  try{ const r=await call('getMarksApproval',S.token,t); if(seq!==AP.seq) return; AP.data[t]=r.rows||[]; apRender(); }
+  catch(e){ if(seq!==AP.seq||AP.data[t]) return; $('apWrap').innerHTML='<div class="empty">'+esc(msg(e))+'<br><button class="ib" id="apRetry" style="margin-top:10px">إعادة المحاولة</button></div>'; $('apRetry').onclick=apLoad; handleErr(e); }
+}
+function apRender(){
+  const all=AP.data[$('apT').value]; if(!all) return;
+  const x=$('apX').value, rows=all.filter(r=>!x||r[0]===x);
+  $('apRe').classList.remove('hidden');
+  if(!rows.length){ $('apWrap').innerHTML='<div class="empty">لم يرصد أحد درجات '+(x==='cont'?'التقويم المستمر':x==='final'?'امتحان نهاية الفصل':'')+' في هذا الفصل بعد.</div>'; return; }
+  const ord=r=>(AP_G.indexOf(r[1])<0?9:AP_G.indexOf(r[1]))*100+(+r[2]||0);
+  const G={}; rows.forEach(r=>{ const k=r[4]+'|'+r[3]+'|'+r[0]; (G[k]=G[k]||{t:r[4],s:r[3],x:r[0],L:[]}).L.push(r); });
+  const groups=Object.values(G).sort((a,b)=>a.t.localeCompare(b.t,'ar')||a.s.localeCompare(b.s,'ar')||a.x.localeCompare(b.x));
+  const nT=new Set(rows.map(r=>r[4])).size, nM=rows.filter(r=>r[6]).length;
+  const box=(n,t,z)=>'<div><b'+(z?' class="z"':'')+'>'+ar(n)+'</b><span>'+t+'</span></div>';
+  let h='<div class="mpstats" style="grid-template-columns:repeat(4,1fr)">'+box(nT,'معلمون رصدوا')+box(rows.length,'شعبة ومادة')+box(nM,'نُقلت',1)+box(rows.length-nM,'لم تُنقل')+'</div>';
+  const secs=L=>L.slice().sort((a,b)=>ord(a)-ord(b)).map(r=>ar(apGN(r[1]))+'/'+ar(r[2])).join('، ');
+  h+='<table class="mptab aptab"><tr><th>المعلم</th><th>المادة</th><th>الشعب</th><th>الحالة</th></tr>'+groups.map(g=>{
+    const mv=g.L.filter(r=>r[6]), wt=g.L.filter(r=>!r[6]);
+    const st=!wt.length?'<span class="ok">✅ نُقلت كلها</span>':!mv.length?'<span class="wt">محفوظة، لم تُنقل</span>':'<span class="pt">نُقل '+ar(mv.length)+' من '+ar(g.L.length)+'</span><small>لم تُنقل: '+secs(wt)+'</small>';
+    return '<tr><td>'+esc(g.t||'—')+'</td><td>'+esc(g.s)+(x?'':'<small>'+(g.x==='cont'?'التقويم المستمر':'امتحان نهاية الفصل')+'</small>')+'</td><td class="sc">'+secs(g.L)+' <small>('+apN(g.L.length)+')</small></td><td>'+st+'</td></tr>';
+  }).join('')+'</table>';
+  const by={}; rows.filter(r=>r[6]).forEach(r=>{ const o=by[r[7]]=by[r[7]]||{n:0,a:r[8],b:r[8]}; o.n++; if(r[8]<o.a) o.a=r[8]; if(r[8]>o.b) o.b=r[8]; });
+  const notes=[];
+  Object.keys(by).forEach(n=>{ const o=by[n]; notes.push('نقل <b>'+esc(n||'—')+'</b> '+ar(o.n)+' شعبة ومادة'+(o.a?(o.a===o.b?' '+apD(o.a):' من '+apD(o.a)+' إلى '+apD(o.b)):'')+'.'); });
+  if(!x||x==='final'){ if(!all.some(r=>r[0]==='final')) notes.push('لم يرصد أحد امتحان نهاية الفصل بعد.'); }
+  if(notes.length) h+='<div class="apnote">'+notes.join('<br>')+'</div>';
+  $('apWrap').innerHTML=h;
 }
 /* ---------- متابعة رصد الدرجات (getMarksPending): لمن له صلاحية mkStats ----------
  الصف: [الصف، الشعبة، المادة، المعلم، التقويم، الامتحان]؛ 1 رُصد، 0 لم يُرصد، -1 لا ينطبق */
@@ -3181,7 +3247,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){ window.addEventL
     startApp(); return true;
   };
   const afterRestore=()=>{ S.restoring=false; fillGrades(); fillLogGrades(); renderMe(); if(!SYS) loadMe();
-    $('goLog').classList.toggle('hidden',!S.canLog); $('goStats').classList.toggle('hidden',!S.canStats); $('goNotify').classList.toggle('hidden',!S.notify); $('goPerm').classList.toggle('hidden',!S.permAdmin); $('goSys').classList.toggle('hidden',!!S.noSys);
+    $('goLog').classList.toggle('hidden',!S.canLog); $('goStats').classList.toggle('hidden',!S.canStats); $('goNotify').classList.toggle('hidden',!S.notify); $('goPerm').classList.toggle('hidden',!S.permAdmin); $('goMkAp').classList.toggle('hidden',!S.permAdmin); $('goSys').classList.toggle('hidden',!!S.noSys);
     vaSync(); };   // خانة «عرض صفحة معلم» تظهر بعد التحقق من الصلاحية من الخادم
   const backToLogin=(m)=>{ S.restoring=false; READY=null; logoutLocal(); if(m) $('loginErr').textContent=m; };
 
