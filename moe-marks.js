@@ -63,13 +63,13 @@
   /* ---------- الاتصال ببوابة المعلم ---------- */
   // انقطاع الشبكة أو رد غير مفهوم (مثل لحظة نشر نسخة جديدة من الخادم): إعادة المحاولة مرتين
   function api(action, args, tries) {
-    tries = tries === undefined ? 2 : tries;
+    tries = tries === undefined ? 3 : tries;
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: action, args: args }) })
       .then(function (r) { return r.text(); }, function () { var e = new Error('تعذّر الاتصال ببوابة المعلم. تحقق من الإنترنت ثم أعد المحاولة.'); e.net = 1; throw e; })
-      .then(function (t) { var j; try { j = JSON.parse(t); } catch (e) { var x = new Error('رد غير متوقع من بوابة المعلم. أعد المحاولة بعد قليل.'); x.net = 1; throw x; } if (!j.ok) { var er = new Error(j.error || 'خطأ'); if (j.retry) er.net = 1; throw er; } return j.data; })
+      .then(function (t) { var j; try { j = JSON.parse(t); } catch (e) { var x = new Error('رد غير متوقع من بوابة المعلم. أعد المحاولة بعد قليل.'); x.net = 1; throw x; } if (!j.ok) { var er = new Error(j.error || 'خطأ'); if (j.retry) er.net = 1; throw er; } if (typeof j.data === 'string' && /الخادم|يعمل/.test(j.data)) { var g = new Error('وصل رد غير متوقع من بوابة المعلم. أعد المحاولة بعد قليل.'); g.net = 1; throw g; } return j.data; })
       .catch(function (e) {
         if (!e.net || tries <= 0) throw e;
-        return new Promise(function (ok) { setTimeout(ok, 1500 * (3 - tries)); }).then(function () { return api(action, args, tries - 1); });
+        return new Promise(function (ok) { setTimeout(ok, 1500 * (4 - tries)); }).then(function () { return api(action, args, tries - 1); });
       });
   }
   // تشغيل الطلبات بحد أقصى n في الوقت نفسه
@@ -218,6 +218,7 @@
   /* ---------- مطابقة الدرجات بالطلاب وتعبئتها ---------- */
   // يعيد { filled, same, miss:[أسماء ليس لها درجة في بوابة المعلم], extra:[في بوابة المعلم وليسوا في الصفحة], barred:[] }
   function fill(d, data, check) {
+    if (!data || !Array.isArray(data.students)) throw new Error('لم تصل درجات هذه الشعبة من بوابة المعلم. أعد المحاولة.');
     var B = blocks(d);
     if (!B.length) throw new Error(bodyText(d).indexOf(NOWIN) > -1 ? 'البوابة التعليمية: «لا يمكن إدخال درجات حيث أنه لا يوجد فترة سماحية».' : 'لم تظهر بطاقات الطلاب في صفحة الوزارة (اضغط «عرض» أولًا).');
     var byId = {}; data.students.forEach(function (s) { byId[String(s.id).replace(/^0+/, '')] = s; });
