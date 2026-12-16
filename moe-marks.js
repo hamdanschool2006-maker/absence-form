@@ -412,7 +412,7 @@
   // يختار الصف ثم الفصل ثم الاختبار ثم المادة ثم الشعبة (القائمة التالية قد تُملأ بعد اختيار السابقة) ثم «عرض»
   function openItem(term, exam, it) {
     var want = { grade: it.grade, term: term, exam: exam, subj: it.subj, sec: it.section };
-    var i = 0;
+    var i = 0, pass = 0;
     function next() {
       if (i >= ORDER.length) return show();
       var kind = ORDER[i], d = IFR.contentDocument, S = sels(d), s = S[kind];
@@ -434,8 +434,11 @@
     }
     function show() {
       var d = IFR.contentDocument, c = current(d);
-      if (c.grade !== it.grade || c.term !== term || c.exam !== exam || c.subj !== it.subj || c.section !== String(Number(it.section)))
+      if (c.grade !== it.grade || c.term !== term || c.exam !== exam || c.subj !== it.subj || c.section !== String(Number(it.section))) {
+        // بعض القوائم تُعاد تعبئتها بعد اختيار ما بعدها (مثل «الاختبار» يرجع إلى «منتصف الفصل» بعد اختيار المادة)، فنعيد الاختيار
+        if (pass < 3) { pass++; i = 0; return sleep(800).then(next); }
         throw new Error('تغيّر الاختيار في صفحة الوزارة قبل العرض (الظاهر: ' + [selText(c.S.grade), selText(c.S.term), selText(c.S.exam), selText(c.S.subj), selText(c.S.sec)].join(' / ') + ').');
+      }
       var b = btn(d, 'btnShow', /^عرض$/); if (!b) throw new Error('لم أجد زر «عرض» في صفحة الوزارة.');
       return step(function () { b.click(); }, 1500).then(function (d2) { return allRows(d2); });
     }
