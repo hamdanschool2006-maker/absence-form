@@ -2266,7 +2266,7 @@ const mkDirty=()=>!!MK.cur&&MK.cur.students.some(s=>MK.cur.val[s.id]!==MK.cur.in
 function mkDraft(){ const c=MK.cur; if(!c||mkRO()) return; lset('absMk|'+c.key,mkDirty()?JSON.stringify(c.val):null); }
 function mkEntry(){
   const c=MK.cur, w=$('mkWrap'), ro=mkRO();
-  let h=c.moved?'<div class="nnote">🔒 نُقلت هذه الدرجات إلى البوابة التعليمية، فلا يمكن تعديلها هنا. للتعديل راجع الإدارة.</div>'
+  let h=c.moved?'<div class="nnote">🔒 نُقلت هذه الدرجات إلى البوابة التعليمية، فلا يمكن تعديلها هنا. للتعديل ادخل إلى موقع البوابة التعليمية إن كانت فترة الإدخال ما تزال مفتوحة.</div>'
     :S.viewAs?'<div class="nnote">للاطلاع فقط، لا يمكن الحفظ من صفحة معلم آخر.</div>'
     :'<div class="hint" style="margin:0 2px 14px">أدخل درجة كل طالب عددًا صحيحًا من ٠ إلى '+ar(c.max)+(c.noAbs?'':'، واضغط «غ» للطالب الغائب')+'. لا تُحفظ الدرجات إلا بعد رصد جميع الطلاب، ويمكنك تعديلها بعد الحفظ حتى تُنقل إلى البوابة التعليمية.</div>';
   if(!c.students.length) h+='<div class="empty">لا يوجد طلاب في هذه الشعبة.</div>';
