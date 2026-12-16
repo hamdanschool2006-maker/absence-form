@@ -45,10 +45,19 @@
   window.__hmMoe = { show: function () { box.style.display = ''; if (!busy) start(); } };
 
   /* ---------- الاتصال ببوابة المعلم ---------- */
-  function api(action, args) {
+  // إعادة المحاولة تلقائيًا (حتى ٣ مرات) عند انقطاع الشبكة أو انشغال الخادم أو وصول رد غير متوقع
+  function api(action, args, tries) {
+    tries = tries === undefined ? 3 : tries;
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: action, args: args }) })
-      .then(function (r) { return r.text(); })
-      .then(function (t) { var j; try { j = JSON.parse(t); } catch (e) { throw new Error('رد غير متوقع من بوابة المعلم.'); } if (!j.ok) throw new Error(j.error || 'خطأ'); return j.data; });
+      .then(function (r) { return r.text(); }, function () { var e = new Error('تعذّر الاتصال ببوابة المعلم. تحقق من الإنترنت.'); e.net = 1; throw e; })
+      .then(function (t) { var j; try { j = JSON.parse(t); } catch (e) { var x = new Error('رد غير متوقع من بوابة المعلم. أعد المحاولة.'); x.net = 1; throw x; }
+        if (!j.ok) { var er = new Error(j.error || 'خطأ'); if (j.retry) er.net = 1; throw er; }
+        if (typeof j.data === 'string' && /يعمل/.test(j.data)) { var g = new Error('وصل رد غير متوقع من بوابة المعلم. أعد المحاولة.'); g.net = 1; throw g; }
+        return j.data; })
+      .catch(function (e) {
+        if (!e.net || tries <= 0) throw e;
+        return new Promise(function (ok) { setTimeout(ok, 1500 * (4 - tries)); }).then(function () { return api(action, args, tries - 1); });
+      });
   }
   function loginView(msg) {
     bd.innerHTML = '<div>سجّل الدخول بحسابك في <b>بوابة المعلم</b> (وليس البوابة التعليمية):</div>' +

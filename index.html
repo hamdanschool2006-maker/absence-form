@@ -1045,7 +1045,7 @@ async function rawCall(fn,...args){
   let lastErr='تعذر الاتصال بالخادم. تحقق من الإنترنت.';
   for(let i=0;i<3;i++){
     const ctl=window.AbortController?new AbortController():null;
-    const tm=setTimeout(()=>{ if(ctl) ctl.abort(); },30000);
+    const tm=setTimeout(()=>{ if(ctl) ctl.abort(); },45000);   // ٤٥ ثانية: الحفظ وقت الضغط قد يتجاوز ٣٠ ثانية، والإلغاء المبكر يكرر الطلب ويزيد الازدحام
     try{
       // طلب «بسيط» بلا أي خيارات إضافية: خيار مثل cache:'no-store' يجعل Safari يرسل طلب فحص مسبق (OPTIONS) يرفضه خادم Google
       const opts={method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body};
@@ -1055,6 +1055,7 @@ async function rawCall(fn,...args){
       let j=null; try{ j=JSON.parse(txt); }catch(e){ j=null; }
       if(!j){ lastErr='الخادم مشغول لحظيًا، أعد المحاولة.'; }
       else if(!j.ok && j.retry){ lastErr=j.error; }
+      else if(j.ok && typeof j.data==='string' && /يعمل/.test(j.data) && fn!=='ping'){ lastErr='الخادم مشغول لحظيًا، أعد المحاولة.'; }   // رد تجهيز الخادم بدل رد الطلب: يُعاد الطلب
       else{
         if(!j.ok) throw Object.assign(new Error(j.error),{server:true});
         if(j.me) applyMe(j.me);

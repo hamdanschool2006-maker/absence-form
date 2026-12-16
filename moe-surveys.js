@@ -12,12 +12,20 @@
   const GM_getValue = (k, d) => { try { const v = localStorage.getItem('hmSv|' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
   const GM_setValue = (k, v) => { try { localStorage.setItem('hmSv|' + k, JSON.stringify(v)); } catch (e) {} };
   const tok = () => GM_getValue('tok', '');
-  function api(action, args) {
+  // إعادة المحاولة تلقائيًا (حتى ٣ مرات) عند انقطاع الشبكة أو انشغال الخادم أو وصول رد غير متوقع
+  function api(action, args, tries) {
+    tries = tries === undefined ? 3 : tries;
+    const net = m => Object.assign(new Error(m), { net: 1 });
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: action, args: args }) })
-      .then(r => r.text())
-      .then(t => { let j; try { j = JSON.parse(t); } catch (e) { throw new Error('رد غير متوقع من بوابة المعلم.'); }
-        if (!j.ok) { if (/انتهت الجلسة|سجّل الدخول|سجل الدخول/.test(j.error || '')) GM_setValue('tok', ''); throw new Error(j.error || 'خطأ'); }
-        return j.data; });
+      .then(r => r.text(), () => { throw net('تعذّر الاتصال ببوابة المعلم. تحقق من الإنترنت.'); })
+      .then(t => { let j; try { j = JSON.parse(t); } catch (e) { throw net('رد غير متوقع من بوابة المعلم. أعد المحاولة.'); }
+        if (!j.ok) { if (/انتهت الجلسة|سجّل الدخول|سجل الدخول/.test(j.error || '')) GM_setValue('tok', ''); const er = new Error(j.error || 'خطأ'); if (j.retry) er.net = 1; throw er; }
+        if (typeof j.data === 'string' && /يعمل/.test(j.data)) throw net('وصل رد غير متوقع من بوابة المعلم. أعد المحاولة.');
+        return j.data; })
+      .catch(e => {
+        if (!e.net || tries <= 0) throw e;
+        return new Promise(ok => setTimeout(ok, 1500 * (4 - tries))).then(() => api(action, args, tries - 1));
+      });
   }
 
   /* بنود الاستمارتين — بنفس ترتيب ونص موقع الوزارة (تُطابَق بالنص وليس بالترتيب فقط) */
