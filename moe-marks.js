@@ -40,6 +40,7 @@
     '#hmMk .hd{background:#7a1c22;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:bold}' +
     '#hmMk .hd button{background:none;border:0;color:#fff;font-size:20px;cursor:pointer}' +
     '#hmMk .bd{padding:14px}#hmMk input[type=text],#hmMk input[type=password],#hmMk select{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #bbb;border-radius:8px;margin:3px 0 9px;font:inherit;background:#fff}' +
+    '#hmMk select{-moz-appearance:menulist;-webkit-appearance:menulist;appearance:auto;cursor:pointer;height:auto}#hmMk select:disabled{background:#f1f1f1;color:#888;cursor:default}' +
     '#hmMk .btn{display:block;width:100%;padding:10px;border:0;border-radius:10px;background:#7a1c22;color:#fff;font:bold 16px Tahoma,Arial;cursor:pointer;margin-top:10px}' +
     '#hmMk .btn[disabled]{opacity:.5;cursor:default}#hmMk .btn.g{background:#eee;color:#333}#hmMk .btn.b{background:#1a5fae}' +
     '#hmMk .s{border:1px solid #e5d9c3;border-radius:10px;padding:7px 10px;margin:6px 0;background:#fbf7ef}' +
@@ -293,7 +294,15 @@
     GRADES.filter(function (g) { return !F.g || g === F.g; }).forEach(function (g) { ['cont', 'final'].filter(function (e) { return !F.e || e === F.e; }).forEach(function (e) { jobs.push({ g: g, e: e }); }); });
     var seq = (pending.seq = (pending.seq || 0) + 1);
     limit(jobs, 3, function (j) {
-      return tapi('moeMarks', term, j.e, j.g).then(function (L) { return (L || []).map(function (x) { x.exam = j.e; x.term = term; return x; }); });
+      // أحيانًا يصل رد غير القائمة (مثل رسالة «الخادم يعمل» حين يتحوّل الطلب إلى GET)، فيُعاد الطلب
+      var get = function (n) {
+        return tapi('moeMarks', term, j.e, j.g).then(function (L) {
+          if (L == null) L = [];
+          if (!Array.isArray(L)) { if (n > 0) return sleep(1200).then(function () { return get(n - 1); }); throw new Error('رد غير متوقع من بوابة المعلم (' + j.g + '). اضغط «إعادة المحاولة».'); }
+          return L.map(function (x) { x.exam = j.e; x.term = term; return x; });
+        });
+      };
+      return get(3);
     }).then(function (lists) {
       if (seq !== pending.seq || !$('hmMkSum')) return;
       var all = [].concat.apply([], lists).filter(function (x) { return (!F.s || String(Number(x.section)) === F.s) && (!F.j || x.subj === F.j); }), todo = all.filter(function (x) { return x.saved && !x.moved; });
