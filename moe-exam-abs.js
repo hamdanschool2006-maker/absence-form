@@ -51,7 +51,8 @@
   document.body.appendChild(box);
   var bd = $('hmExBd');
   box.querySelector('.hd button').onclick = function () { box.style.display = 'none'; fab.style.display = ''; };
-  function open() { box.style.display = ''; fab.style.display = 'none'; start(); }
+  var opened = false;
+  function open() { box.style.display = ''; fab.style.display = 'none'; if (!opened || !busy) { opened = true; start(); } }
   fab.onclick = open;
   window.__hmExAbs = { show: open };
 
@@ -412,6 +413,5 @@
     nextItem();
   }
 
-  // تظهر النافذة مباشرة عند فتح الصفحة
-  open();
+  // لا تُفتح النافذة تلقائيًا: تظهر الأيقونة 🚫 فقط، وتُفتح النافذة بالضغط عليها
 })();
