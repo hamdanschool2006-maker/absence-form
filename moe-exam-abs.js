@@ -252,24 +252,47 @@
     }
     return Promise.resolve().then(next);
   }
-  // يطابق الغائبين بجدول الصفحة ويضبط الخيارات؛ check=true للتحقق بعد الحفظ دون تغيير
-  function apply(rows, abs, check) {
+  // يطابق الغائبين بجدول الصفحة: ما يجب تغييره (دون تغيير)
+  function plan(rows, abs) {
     var byId = {}, byName = {};
     rows.forEach(function (s) { if (s.id) byId[s.id] = s; byName[nn(s.name)] = s; });
-    var plan = [], miss = [];
-    abs.forEach(function (x) { var s = (x.id && byId[idn(x.id)]) || byName[nn(x.name)]; if (s) { if (plan.indexOf(s) < 0) plan.push(s); } else miss.push(x); });
-    var exc = plan.filter(function (s) { return s.exc && s.exc.checked; });
-    var put = plan.filter(function (s) { return exc.indexOf(s) < 0; });
-    var back = rows.filter(function (s) { return s.abs.checked && plan.indexOf(s) < 0; });
-    if (check) {
-      var wrong = put.filter(function (s) { return !s.abs.checked; }).concat(back);
-      return { wrong: wrong };
-    }
-    var changed = put.filter(function (s) { return !s.abs.checked; }).length + back.length;
-    put.forEach(function (s) { setRadio(s.abs); });
-    back.forEach(function (s) { setRadio(s.pres); });
-    return { put: put, exc: exc, back: back, miss: miss, changed: changed };
+    var hit = [], miss = [];
+    abs.forEach(function (x) { var s = (x.id && byId[idn(x.id)]) || byName[nn(x.name)]; if (s) { if (hit.indexOf(s) < 0) hit.push(s); } else miss.push(x); });
+    var exc = hit.filter(function (s) { return s.exc && s.exc.checked; });
+    var put = hit.filter(function (s) { return exc.indexOf(s) < 0; });
+    var back = rows.filter(function (s) { return s.abs.checked && hit.indexOf(s) < 0; });
+    var need = put.filter(function (s) { return !s.abs.checked; }).map(function (s) { return { s: s, r: s.abs }; })
+      .concat(back.map(function (s) { return { s: s, r: s.pres }; }));
+    return { put: put, exc: exc, back: back, miss: miss, need: need };
   }
+  // يضغط كل خيار يلزم تغييره (نقرة حقيقية حتى تسجّل الصفحة التغيير)، ويعيد قراءة الجدول بعد كل نقرة لأن الصفحة قد تُحدَّث
+  function applyLive(abs) {
+    var first = null, n = 0;
+    function loop() {
+      var rows = roster(IFR.contentDocument);
+      if (!rows || !rows.length) throw new Error('اختفى جدول الطلاب أثناء التعليم.');
+      var p = plan(rows, abs); if (!first) first = p;
+      if (!p.need.length) return first;
+      if (++n > 80) throw new Error('تعذّر ضبط خيارات الطلاب في الصفحة.');
+      var r = p.need[0].r;
+      return step(function () { r.click(); if (!r.checked) { r.checked = true; fire(r); } }, 250).then(loop);
+    }
+    return Promise.resolve().then(loop);
+  }
+  // بعد «حفظ»: إن ظهرت نافذة تأكيد خاصة بالصفحة (نعم/لا) يُضغط «نعم»، ثم «موافق» لرسالة النتيجة إن وُجدت
+  function okDialogs(round) {
+    var d = IFR.contentDocument;
+    var b = [].slice.call(d.querySelectorAll('input[type=button],input[type=submit],button,a,span,div')).filter(function (x) {
+      if (x.offsetParent === null) return false;
+      var t = nz(x.value || txt(x));
+      return (t === 'نعم' || t === 'موافق' || t === 'تاكيد' || t === 'ok' || t === 'OK') && !x.querySelector('input,button,a');
+    })[0];
+    if (!b || round > 3) return Promise.resolve(d);
+    var t = txt(b.closest('table,div') || b);
+    if (t) ALERTS.push(t.slice(0, 160));
+    return step(function () { b.click(); }, 1500).then(function () { return okDialogs(round + 1); });
+  }
+  function desc(b) { return b ? (b.id || b.name || b.tagName) + (b.value ? '=' + b.value : '') : '—'; }
 
   /* ---------- النافذة ---------- */
   var DONE = 'hmExDone|';
@@ -345,22 +368,23 @@
       var line = document.createElement('div'); line.className = 's'; line.innerHTML = L + '<span class="mu st">جارٍ فتح الكشف…</span>';
       $('hmExProg').textContent = 'جارٍ الإدخال (' + ar(i) + ' من ' + ar(items.length) + ')… لا تغلق الصفحة ولا تنتقل منها.';
       logEl.appendChild(line); line.scrollIntoView({ block: 'nearest' });
-      var stt = function (t) { var e = line.querySelector('.st'); if (e) e.textContent = t; }, res = null;
+      var stt = function (t) { var e = line.querySelector('.st'); if (e) e.textContent = t; }, res = null, saveB = '';
       Promise.resolve(ready || (ready = load()))
         .then(function () { return openItem(it); })
-        .then(function (rows) {
-          res = apply(rows, abs, false);
+        .then(function () { stt('جارٍ تعليم الغائبين…'); return applyLive(abs); })
+        .then(function (p) {
+          res = p;
           var b = findBtn(IFR.contentDocument, /^حفظ$/); if (!b) throw new Error('لم أجد زر «حفظ» في الصفحة. الأزرار الموجودة: ' + btnList(IFR.contentDocument));
           if (b.disabled) throw new Error('زر «حفظ» مقفل في الصفحة.');
-          stt('جارٍ الحفظ…'); ALERTS = [];
-          return step(function () { b.click(); }, 2000);
+          saveB = desc(b); stt('جارٍ الحفظ…'); ALERTS = [];
+          return step(function () { b.click(); }, 2000).then(function () { return okDialogs(0); });
         })
         .then(function () {
           stt('جارٍ التحقق…');
           var msgs = ALERTS.join(' | ');
           return openItem(it).then(function (rows) {
-            var chk = apply(rows, abs, true);
-            if (chk.wrong.length) throw new Error('لم يُحفظ ' + ar(chk.wrong.length) + ' طالب كما يجب (' + chk.wrong.map(function (s) { return s.name; }).join('، ') + ').' + (msgs ? ' رسالة الصفحة: ' + msgs : ''));
+            var chk = plan(rows, abs);
+            if (chk.need.length) throw new Error('لم يُحفظ ' + ar(chk.need.length) + ' طالب كما يجب (' + chk.need.map(function (x) { return x.s.name; }).join('، ') + '). زر الحفظ: ' + saveB + (msgs ? '. رسالة الصفحة: ' + msgs : '. لا رسالة من الصفحة.'));
           });
         })
         .then(function () {
