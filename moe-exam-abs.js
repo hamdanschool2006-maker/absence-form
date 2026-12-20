@@ -125,23 +125,27 @@
     });
     return out;
   }
-  // الأزرار في صفحة الوزارة قد تكون صورًا بلا نص: يُبحث بالنص، ثم بـ alt/title للصورة، ثم بالمعرّف واسم ملف الصورة
-  var BTN_EN = { 'عرض': /show|view|display|search|btnok|retrieve/i, 'حفظ': /save/i };
+  // الأزرار في صفحة الوزارة قد تكون صورًا بلا نص: يُبحث بالنص أولًا، ثم بالمعرّف/الصورة، ثم بالموضع
+  // (زر «عرض» = أول زر بعد قائمة الشعبة، و«حفظ» = أول زر بعد جدول الطلاب). الروابط لا تُضغط إلا إذا كان نصها مطابقًا
+  var BAD = /cancel|clear|reset|print|export|excel|logout|lang|english|الغاء|طباعه|خروج/i;
   function findBtn(d, re) {
-    var c = [].slice.call(d.querySelectorAll('input[type=submit],input[type=button],input[type=image],button,a,img[onclick]')).filter(function (b) {
-      return !b.closest('#hmEx') && b.id !== 'hmExFab' && !(b.tagName === 'IMG' && b.closest('a,button'));
-    });
+    var isSave = /حفظ/.test(String(re));
+    var all = [].slice.call(d.querySelectorAll('input[type=submit],input[type=button],input[type=image],button,a')).filter(function (b) { return !b.closest('#hmEx'); });
     var label = function (b) {
       var im = b.tagName === 'A' || b.tagName === 'BUTTON' ? b.querySelector('img') : null;
       return nz(b.value || b.title || b.alt || txt(b) || (im && (im.alt || im.title)) || '');
     };
-    var hit = c.filter(function (b) { return re.test(label(b)); })[0];
+    var hit = all.filter(function (b) { return re.test(label(b)); })[0];
     if (hit) return hit;
-    var word = /حفظ/.test(String(re)) ? 'حفظ' : 'عرض', en = BTN_EN[word];
-    return c.filter(function (b) {
-      var im = b.tagName === 'IMG' || b.type === 'image' ? b : b.querySelector && b.querySelector('img');
-      var key = [b.id, b.name, b.getAttribute('href'), b.getAttribute('onclick'), im && im.getAttribute('src')].join(' ');
-      return en.test(key) && !/cancel|clear|reset|print|export|excel/i.test(key);
+    var ins = all.filter(function (b) { return b.tagName !== 'A'; });
+    var key = function (b) { return [b.id, b.name, b.getAttribute('src'), b.getAttribute('onclick'), label(b)].join(' '); };
+    var en = isSave ? /save/i : /show|view|display|search|retrieve/i;
+    hit = ins.filter(function (b) { return en.test(key(b)) && !BAD.test(key(b)); })[0];
+    if (hit) return hit;
+    var R = roster(d), anchor = isSave ? (R && R.length ? R[R.length - 1].tr.closest('table') : null) : (findSel(d, 'sec') || findSel(d, 'exam'));
+    if (!anchor) return null;
+    return ins.filter(function (b) {
+      return (anchor.compareDocumentPosition(b) & 4) && !anchor.contains(b) && !BAD.test(key(b)) && (isSave || !(R && R.length && R[0].tr.closest('table').contains(b)));
     })[0] || null;
   }
   function btnList(d) {
@@ -158,6 +162,8 @@
   function frame() {
     if (IFR) return IFR;
     IFR = document.createElement('iframe');
+    // sandbox: يمنع صفحة الإطار من نقل الصفحة الأصلية أو إظهار نوافذ تنبيه
+    IFR.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
     IFR.style.cssText = 'position:fixed;left:-4000px;top:0;width:1200px;height:900px;border:0;visibility:hidden';
     document.body.appendChild(IFR);
     return IFR;
