@@ -1,9 +1,10 @@
 /* بوابة المعلم ← البوابة التعليمية: نقل غياب الطلاب عن الامتحانات (المرصود في بوابة المعلم: الامتحانات ← رصد الغياب)
    إلى صفحة «تسجيل حالات الغياب والغش» (ExamsUI/StudentAbsenceCheat.aspx).
    يُحمَّل تلقائيًا بإضافة Tampermonkey (moe-exam-abs.user.js). يعمل في متصفح الشخص المخوّل وبحسابه هو.
-   طريقة العمل: يختار المستخدم في صفحة الوزارة الصف والاختبار والمادة والشعبة ويضغط «عرض»، ثم يضغط «تعليم الغائبين»
-   في نافذة السكربت: كل غائب مرصود في بوابة المعلم يُختار له «غياب بدون عذر»، ومن عُلِّم سابقًا «غياب بدون عذر»
-   وليس غائبًا في بوابة المعلم يُعاد «حاضر»، و«غياب بعذر» لا يُلمس. ثم يضغط المستخدم «حفظ» في صفحة الوزارة بنفسه.
+   طريقة العمل: تظهر النافذة عند فتح الصفحة، فيختار المستخدم الامتحان (التاريخ — المادة) والصف، ويضغط «إدخال الغياب وحفظه»،
+   فيفتح السكربت الصفحة نفسها في إطار مخفي، ولكل شعبة رُصدت في بوابة المعلم: يختار الصف ← الفصل الأول ← المادة ← امتحان نهاية الفصل
+   ← الشعبة ← «عرض»، ويضع «غياب بدون عذر» للغائبين، ويعيد «حاضر» لمن عُلِّم بدون عذر وليس غائبًا (و«غياب بعذر» لا يُلمس)،
+   ثم «حفظ»، ثم يعيد العرض ويتحقق.
    الطالب يُعرف برقمه المدرسي، وإن لم يوجد فبالاسم دون «بن/بنت». */
 (function () {
   'use strict';
@@ -86,10 +87,10 @@
     $('hmExPw').onkeydown = function (e) { if (e.key === 'Enter') $('hmExLg').click(); };
   }
 
-  /* ---------- قراءة صفحة الوزارة ---------- */
-  // عنوان القائمة: الخلية السابقة لخليتها في الصف نفسه (أو <label for>)
+  /* ---------- قراءة صفحة الوزارة (في المستند d: الصفحة أو الإطار المخفي) ---------- */
   function labelOf(sel) {
-    if (sel.id) { var l = document.querySelector('label[for="' + sel.id + '"]'); if (l && txt(l)) return txt(l); }
+    var d = sel.ownerDocument;
+    if (sel.id) { var l = d.querySelector('label[for="' + sel.id + '"]'); if (l && txt(l)) return txt(l); }
     var el = sel;
     for (var k = 0; k < 4 && el; k++) {
       var p = el.previousElementSibling;
@@ -102,29 +103,10 @@
     }
     return '';
   }
-  function selText(s) { var o = s && s.options[s.selectedIndex]; return o ? o.text.trim() : ''; }
-  function current() {
-    var all = [].slice.call(document.querySelectorAll('select')).filter(function (s) { return !s.closest('#hmEx'); }), c = {};
-    all.forEach(function (s) {
-      var l = nz(labelOf(s)).replace(/[:：]/g, ''), v = selText(s);
-      if (/^الصف$/.test(l)) c.gradeT = v;
-      else if (/^الفصلالدراسي/.test(l)) c.termT = v;
-      else if (/^الاختبار/.test(l)) c.examT = v;
-      else if (/^المواد|^الماده/.test(l)) c.subjT = v;
-      else if (/^الشعبه/.test(l)) c.secT = v;
-    });
-    GRADES.forEach(function (g) { if (c.gradeT && nz(c.gradeT).indexOf(nz(g)) > -1) c.grade = g; });
-    var m = en(c.secT || '').match(/(\d+)\s*$/); if (m) c.section = String(Number(m[1]));
-    c.final = !!c.examT && nz(c.examT).indexOf('نهايه') > -1;
-    c.term = c.termT ? (nz(c.termT).indexOf('الثاني') > -1 ? '2' : '1') : '';
-    return c;
-  }
-  // جدول الطلاب: الصف الذي فيه عنوان «غياب بدون عذر»، ثم لكل طالب: الرقم والاسم وخيارات الحالة الثلاثة
-  function roster() {
-    var heads = [].slice.call(document.querySelectorAll('tr')).filter(function (tr) {
-      if (tr.closest('#hmEx')) return false;
-      var cells = [].slice.call(tr.children);
-      return cells.some(function (c) { return nz(txt(c)) === nz('غياب بدون عذر'); });
+  // جدول الطلاب: الصف الذي فيه عنوان «غياب بدون عذر»، ولكل طالب: الرقم والاسم وخيارات الحالة
+  function roster(d) {
+    var heads = [].slice.call(d.querySelectorAll('tr')).filter(function (tr) {
+      return [].some.call(tr.children, function (c) { return nz(txt(c)) === nz('غياب بدون عذر'); });
     });
     var h = heads[heads.length - 1];
     if (!h) return null;
@@ -132,94 +114,69 @@
     var col = function (t) { return cells.indexOf(nz(t)); };
     var C = { id: col('الرقم المدرسي'), name: col('اسم الطالب'), pres: col('حاضر'), exc: col('غياب بعذر'), abs: col('غياب بدون عذر') };
     if (C.abs < 0 || C.pres < 0) return null;
-    var out = [], tr = h.nextElementSibling;
     var rows = [].slice.call(h.parentElement.children).slice([].indexOf.call(h.parentElement.children, h) + 1);
     if (h.parentElement.tagName === 'THEAD') { var tb = h.closest('table').tBodies[0]; rows = tb ? [].slice.call(tb.rows) : []; }
+    var out = [];
     rows.forEach(function (r) {
       var td = r.children, radio = function (i) { return i > -1 && td[i] ? td[i].querySelector('input[type=radio]') : null; };
       var p = radio(C.pres), a = radio(C.abs);
       if (!p || !a) return;
-      out.push({ tr: r, id: C.id > -1 && td[C.id] ? idn(txt(td[C.id])) : '', name: C.name > -1 && td[C.name] ? txt(td[C.name]) : '',
-                 pres: p, exc: radio(C.exc), abs: a });
+      out.push({ tr: r, id: C.id > -1 && td[C.id] ? idn(txt(td[C.id])) : '', name: C.name > -1 && td[C.name] ? txt(td[C.name]) : '', pres: p, exc: radio(C.exc), abs: a });
     });
-    void tr;
     return out;
   }
-  function saveBtn() {
-    return [].slice.call(document.querySelectorAll('input[type=submit],input[type=button],button,a')).filter(function (b) {
-      return !b.closest('#hmEx') && nz(b.value || txt(b)) === 'حفظ';
+  function findBtn(d, re) {
+    return [].slice.call(d.querySelectorAll('input[type=submit],input[type=button],input[type=image],button,a')).filter(function (b) {
+      return !b.closest('#hmEx') && b.id !== 'hmExFab' && re.test(nz(b.value || b.title || b.alt || txt(b)));
     })[0] || null;
   }
-  function setRadio(r) {
-    if (r.checked) return;
-    r.checked = true;   // دون click حتى لا يُرسل إعادة تحميل الصفحة إن كانت الخيارات مربوطة بها
-  }
+  function setRadio(r) { if (!r.checked) r.checked = true; }   // دون click حتى لا تُرسل الصفحة طلبًا عند كل خيار
+  function bodyText(d) { return d.body ? txt(d.body) : ''; }
 
-  /* ---------- الخطوات ---------- */
-  var STATE = 'hmExRun', DONE = 'hmExDone|';
-  var lget = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
-  var lset = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
-  var DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-  function dLabel(d) { var p = String(d).split('-'); var dt = new Date(+p[0], +p[1] - 1, +p[2]); return DAYS[dt.getDay()] + ' ' + ar(+p[2]) + '/' + ar(+p[1]); }
-  function keyOf(x) { return [x.d, x.subj, x.grade, x.sec].join('|'); }
-  var DATA = null;
-  function logout() { return '<div class="mu" style="margin-top:10px">مسجّل في بوابة المعلم — <a href="#" id="hmExOut">خروج</a></div>'; }
-  function bindOut() { var o = $('hmExOut'); if (o) o.onclick = function (e) { e.preventDefault(); sset(TOK, null); loginView(); }; }
-  function errView(msg, retry) {
-    bd.innerHTML = '<div class="er">' + esc(msg) + '</div><button class="btn g" id="hmExRe">' + (retry ? 'إعادة المحاولة' : 'رجوع') + '</button>' + logout();
-    $('hmExRe').onclick = function () { sset(STATE, null); start(); }; bindOut();
+  /* ---------- الإطار المخفي: الصفحة الحقيقية كما يضغطها المستخدم ---------- */
+  var IFR = null, ALERTS = [];
+  var sleep = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+  function frame() {
+    if (IFR) return IFR;
+    IFR = document.createElement('iframe');
+    IFR.style.cssText = 'position:fixed;left:-4000px;top:0;width:1200px;height:900px;border:0;visibility:hidden';
+    document.body.appendChild(IFR);
+    return IFR;
   }
+  function tame(w) {
+    try { w.alert = function (m) { ALERTS.push(String(m)); }; w.confirm = function (m) { ALERTS.push(String(m)); return true; }; w.showModalDialog = function () { return true; }; } catch (e) {}
+  }
+  // ينفّذ action ثم ينتظر هدوء الصفحة: إعادة تحميل كاملة، أو تحديث جزئي (UpdatePanel)، أو لا شيء
+  function step(action, minWait, needLoad) {
+    var f = frame(), nav = false, loaded = false, t0 = Date.now(), tl = 0;
+    var onl = function () { loaded = true; tl = Date.now(); try { tame(f.contentWindow); } catch (e) {} };
+    f.addEventListener('load', onl);
+    try { tame(f.contentWindow); f.contentWindow.addEventListener('beforeunload', function () { nav = true; }); } catch (e) {}
+    try { action(f); } catch (e) { f.removeEventListener('load', onl); return Promise.reject(e); }
+    return new Promise(function (res, rej) {
+      (function loop() {
+        var w = f.contentWindow, d = null, busyP = false;
+        try { d = f.contentDocument; } catch (e) { f.removeEventListener('load', onl); rej(new Error('تعذّر قراءة صفحة البوابة التعليمية.')); return; }
+        try { var prm = w.Sys && w.Sys.WebForms && w.Sys.WebForms.PageRequestManager.getInstance(); busyP = !!(prm && prm.get_isInAsyncPostBack()); } catch (e) {}
+        var ready = d && d.readyState === 'complete' && d.body;
+        var done = (nav || needLoad) ? (loaded && ready && Date.now() - tl > 700) : (ready && !busyP && Date.now() - t0 > (minWait || 1200));
+        if (done) {
+          f.removeEventListener('load', onl);
+          if (!d.querySelector('select')) { rej(new Error('لم تظهر صفحة تسجيل الغياب (ربما انتهت جلسة البوابة التعليمية). ' + (d.title || ''))); return; }
+          res(d); return;
+        }
+        if (Date.now() - t0 > 90000) { f.removeEventListener('load', onl); rej(new Error('انتهت مهلة انتظار البوابة التعليمية (٩٠ ثانية).')); return; }
+        setTimeout(loop, 250);
+      })();
+    });
+  }
+  function fire(el) { var W = el.ownerDocument.defaultView; try { el.dispatchEvent(new W.Event('change', { bubbles: true })); } catch (e) {} }
 
-  // الشاشة الأولى: الامتحانات المرصودة في بوابة المعلم، ولكل امتحان الشعب المرصودة. الضغط على شعبة يختارها في الصفحة
-  function start() {
-    if (!sget(TOK)) { loginView(); return; }
-    bd.innerHTML = '<div class="mu">جارٍ جلب غياب الامتحانات المرصود في بوابة المعلم…</div>';
-    tapi('getExamAbsLog', {}).then(function (d) { DATA = d; listView(); }).catch(function (e) { if (sget(TOK)) errView(e.message, true); });
-  }
-  function listView() {
-    var ex = {};                                   // التاريخ|المادة ← {الصف ← {الشعبة ← عدد الغائبين}}
-    Object.keys(DATA.status || {}).forEach(function (k) {
-      var p = k.split('|'), e = p[0] + '|' + p[1];
-      ((ex[e] = ex[e] || {})[p[2]] = ex[e][p[2]] || {})[p[3]] = DATA.status[k];
-    });
-    (DATA.list || []).forEach(function (x) {      // احتياطًا: غائب بلا حالة شعبة
-      var e = x.d + '|' + x.subj, g = ((ex[e] = ex[e] || {})[x.grade] = ex[e][x.grade] || {});
-      if (g[x.sec] == null) g[x.sec] = DATA.list.filter(function (y) { return keyOf(y) === keyOf(x); }).length;
-    });
-    var keys = Object.keys(ex).sort().reverse();
-    if (!keys.length) { bd.innerHTML = '<div class="er">لم يُرصد أي غياب امتحانات في بوابة المعلم بعد.</div><button class="btn g" id="hmExRe">تحديث</button>' + logout(); $('hmExRe').onclick = start; bindOut(); return; }
-    var cur = sget('hmExSel'); if (keys.indexOf(cur) < 0) cur = keys[0];
-    var h = '<div>الامتحان:</div><select id="hmExE" style="width:100%;padding:7px;border-radius:8px;font:inherit;margin:3px 0 8px">' +
-      keys.map(function (k) { var p = k.split('|'); return '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(dLabel(p[0]) + ' — ' + p[1]) + '</option>'; }).join('') + '</select>';
-    var gs = ex[cur], p0 = cur.split('|');
-    GRADES.filter(function (g) { return gs[g]; }).forEach(function (g) {
-      var secs = Object.keys(gs[g]).sort(function (a, b) { return a - b; });
-      h += '<div class="s"><b>' + esc(g) + '</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:5px">' + secs.map(function (sc) {
-        var n = gs[g][sc], k = [p0[0], p0[1], g, sc].join('|'), done = lget(DONE + k);
-        return '<button type="button" class="hmExSec" data-k="' + esc(k) + '" style="border:1px solid ' + (done ? '#1d7a3a' : '#7a1c22') + ';background:' + (done ? '#e3f4e6' : '#fff') +
-          ';border-radius:9px;padding:4px 9px;cursor:pointer;font:14px Tahoma,Arial">' + (done ? '✔ ' : '') + '<b>' + ar(sc) + '</b> <span style="color:' + (n ? '#b3261e' : '#777') + '">(' + (n ? ar(n) + ' غ' : 'لا غياب') + ')</span></button>';
-      }).join('') + '</div></div>';
-    });
-    h += '<div class="mu">اضغط الشعبة: يختار السكربت الصف والفصل والمادة والاختبار والشعبة ويضغط «عرض»، ثم يعلّم الغائبين «غياب بدون عذر». بعدها اضغط «حفظ». الشعبة المحفوظة تظهر بالأخضر ✔.</div>' +
-      '<button class="btn g" id="hmExRe">تحديث</button>' + logout();
-    bd.innerHTML = h; bindOut();
-    $('hmExRe').onclick = start;
-    $('hmExE').onchange = function () { sset('hmExSel', this.value); listView(); };
-    [].forEach.call(bd.querySelectorAll('.hmExSec'), function (b) { b.onclick = function () { go(b.getAttribute('data-k')); }; });
-  }
-  function go(k) {
-    var p = k.split('|');
-    var abs = (DATA.list || []).filter(function (x) { return keyOf(x) === k; }).map(function (x) { return { name: x.name, id: x.id }; });
-    sset(STATE, JSON.stringify({ k: k, d: p[0], subj: p[1], grade: p[2], sec: p[3], abs: abs, n: 0, stage: 'sel', t: Date.now() }));
-    drive();
-  }
-
-  /* ---------- اختيار القوائم في صفحة الوزارة (قد تُعاد تحميل الصفحة بعد كل اختيار؛ الحالة في sessionStorage فيُكمل بعد التحميل) ---------- */
   var ORDER = ['grade', 'term', 'subj', 'exam', 'sec'];
   var LBL = { grade: 'الصف', term: 'الفصل الدراسي', subj: 'المواد', exam: 'الاختبار', sec: 'الشعبة' };
-  function findSel(kind) {
+  function findSel(d, kind) {
     var re = { grade: /^الصف$/, term: /^الفصلالدراسي/, subj: /^المواد|^الماده/, exam: /^الاختبار/, sec: /^الشعبه/ }[kind];
-    return [].slice.call(document.querySelectorAll('select')).filter(function (s) { return !s.closest('#hmEx') && re.test(nz(labelOf(s)).replace(/[:：]/g, '')); })[0] || null;
+    return [].slice.call(d.querySelectorAll('select')).filter(function (s) { return re.test(nz(labelOf(s)).replace(/[:：]/g, '')); })[0] || null;
   }
   function findOpt(s, kind, R) {
     var os = [].slice.call(s.options).filter(function (o) { return o.value !== '' && !/^-|اختر|الكل/.test(o.text.trim()); });
@@ -231,82 +188,191 @@
     return os.filter(function (o) { return nz(o.text).replace(/^ال/, '') === sj; })[0] ||
            os.filter(function (o) { var b = nz(o.text).replace(/^ال/, ''); return b.indexOf(sj) > -1 || sj.indexOf(b) > -1; })[0];
   }
-  function busyPage() { try { var prm = window.Sys && Sys.WebForms && Sys.WebForms.PageRequestManager.getInstance(); return !!(prm && prm.get_isInAsyncPostBack()); } catch (e) { return false; } }
-  function settle(min) {
-    var t0 = Date.now();
-    return new Promise(function (ok) { (function loop() { if (Date.now() - t0 > min && !busyPage() && document.readyState === 'complete') return ok(); if (Date.now() - t0 > 60000) return ok(); setTimeout(loop, 250); })(); });
-  }
-  function waitFor(fn, ms) {
-    var t0 = Date.now();
-    return new Promise(function (ok) { (function loop() { var v = fn(); if (v || Date.now() - t0 > ms) return ok(v); setTimeout(loop, 300); })(); });
-  }
-  function fire(el) { try { el.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {} }
-  function stateGet() { try { return JSON.parse(sget(STATE) || 'null'); } catch (e) { return null; } }
-  function title(R) { return '<div class="s"><b>' + esc(R.grade) + ' ' + ar(R.sec) + '</b> — ' + esc(R.subj) + '<br><span class="mu">' + esc(dLabel(R.d)) + '</span></div>'; }
-  function drive() {
-    var R = stateGet(); if (!R) return start();
-    if (Date.now() - R.t > 5 * 60000) { sset(STATE, null); return start(); }
-    box.style.display = ''; fab.style.display = 'none';
-    if (R.stage === 'shown') return waitFor(roster, 20000).then(function (r) { if (r && r.length) mark(R, r); else { sset(STATE, null); errView('ضُغط «عرض» ولم يظهر جدول الطلاب. تأكد من الاختيارات ثم أعد المحاولة.'); } });
-    bd.innerHTML = title(R) + '<div class="mu" id="hmExSt">جارٍ اختيار القوائم في الصفحة… لا تضغط شيئًا.</div>';
-    var st = function (t) { var e = $('hmExSt'); if (e) e.textContent = t; };
-    var i = 0;
+  var WANT = function (R, k) { return ({ grade: R.grade, term: 'الفصل الأول', subj: R.subj, exam: 'امتحان نهاية الفصل', sec: R.sec })[k]; };
+  // يختار القوائم بالترتيب (قد تُملأ القائمة التالية بعد اختيار السابقة) ثم «عرض»، ويعيد الدورة إن رجعت قائمة إلى خيار آخر
+  function openItem(R) {
+    var i = 0, pass = 0;
     function next() {
-      if (++R.n > 30) throw new Error('تعذّر ضبط القوائم في صفحة الوزارة (تتغير الاختيارات بعد كل اختيار).');
-      sset(STATE, JSON.stringify(R));
+      var d = IFR.contentDocument;
       if (i >= ORDER.length) {
-        // تحقق نهائي: كل القوائم على المطلوب؟ وإلا نعيد الدورة
-        var bad = ORDER.filter(function (k) { var s = findSel(k), o = s && findOpt(s, k, R); return !(s && o && s.value === o.value); });
-        if (bad.length) { i = 0; return settle(800).then(next); }
-        var b = [].slice.call(document.querySelectorAll('input[type=submit],input[type=button],input[type=image],button,a')).filter(function (x) { return !x.closest('#hmEx') && /^عرض$/.test(nz(x.value || x.alt || txt(x))); })[0];
-        if (!b) throw new Error('لم أجد زر «عرض» في الصفحة.');
-        R.stage = 'shown'; sset(STATE, JSON.stringify(R)); st('جارٍ العرض…');
-        b.click();
-        return settle(1500).then(drive);
+        var bad = ORDER.filter(function (k) { var s = findSel(d, k), o = s && findOpt(s, k, R); return !(s && o && s.value === o.value); });
+        if (bad.length) {
+          if (pass++ < 3) { i = 0; return sleep(800).then(next); }
+          throw new Error('تغيّرت قائمة «' + LBL[bad[0]] + '» في الصفحة قبل العرض.');
+        }
+        var b = findBtn(d, /^عرض$/); if (!b) throw new Error('لم أجد زر «عرض» في الصفحة.');
+        return step(function () { b.click(); }, 1500).then(function () {
+          return (function poll(t0) {
+            var r = roster(IFR.contentDocument);
+            if (r && r.length) return r;
+            if (Date.now() - t0 > 15000) throw new Error('ضُغط «عرض» ولم يظهر جدول الطلاب.');
+            return sleep(400).then(function () { return poll(t0); });
+          })(Date.now());
+        });
       }
       var kind = ORDER[i];
-      st('جارٍ اختيار «' + LBL[kind] + '»…');
-      return waitFor(function () { var s = findSel(kind); return s && findOpt(s, kind, R) ? s : null; }, 15000).then(function (s) {
-        if (!s) {
-          var s2 = findSel(kind);
-          throw new Error(!s2 ? 'لم أجد قائمة «' + LBL[kind] + '» في الصفحة.' : 'لا يوجد الخيار المطلوب في قائمة «' + LBL[kind] + '» (' + ({ grade: R.grade, term: 'الفصل الأول', subj: R.subj, exam: 'امتحان نهاية الفصل', sec: R.sec })[kind] + ').');
+      return (function poll(t0) {
+        var s = findSel(IFR.contentDocument, kind), o = s && findOpt(s, kind, R);
+        if (o) return Promise.resolve({ s: s, o: o });
+        if (Date.now() - t0 > 12000) {
+          if (!s) throw new Error('لم أجد قائمة «' + LBL[kind] + '» في الصفحة.');
+          throw new Error('لا يوجد «' + WANT(R, kind) + '» في قائمة «' + LBL[kind] + '».');
         }
-        var o = findOpt(s, kind, R); i++;
-        if (s.value === o.value) return next();
-        s.value = o.value; fire(s);
-        return settle(1200).then(next);   // إن أعادت الصفحة التحميل يكمل السكربت بعده من الحالة المحفوظة
+        return sleep(300).then(function () { return poll(t0); });
+      })(Date.now()).then(function (x) {
+        i++;
+        if (x.s.value === x.o.value) return next();
+        return step(function () { x.s.value = x.o.value; fire(x.s); }).then(next);
       });
     }
-    Promise.resolve().then(next).catch(function (e) { sset(STATE, null); errView(e.message); });
+    return Promise.resolve().then(next);
   }
-
-  // بعد ظهور الجدول: تعليم الغائبين مباشرة
-  function mark(R, rows) {
-    sset(STATE, null);
+  // يطابق الغائبين بجدول الصفحة ويضبط الخيارات؛ check=true للتحقق بعد الحفظ دون تغيير
+  function apply(rows, abs, check) {
     var byId = {}, byName = {};
     rows.forEach(function (s) { if (s.id) byId[s.id] = s; byName[nn(s.name)] = s; });
     var plan = [], miss = [];
-    R.abs.forEach(function (x) { var s = (x.id && byId[idn(x.id)]) || byName[nn(x.name)]; if (s) { if (plan.indexOf(s) < 0) plan.push(s); } else miss.push(x); });
+    abs.forEach(function (x) { var s = (x.id && byId[idn(x.id)]) || byName[nn(x.name)]; if (s) { if (plan.indexOf(s) < 0) plan.push(s); } else miss.push(x); });
+    var exc = plan.filter(function (s) { return s.exc && s.exc.checked; });
+    var put = plan.filter(function (s) { return exc.indexOf(s) < 0; });
     var back = rows.filter(function (s) { return s.abs.checked && plan.indexOf(s) < 0; });
-    var excused = plan.filter(function (s) { return s.exc && s.exc.checked; });
-    plan.forEach(function (s) { if (excused.indexOf(s) < 0) { setRadio(s.abs); s.tr.classList.add('hmExAbs'); } });
-    back.forEach(function (s) { setRadio(s.pres); s.tr.classList.add('hmExBack'); });
-    var sb = saveBtn();
-    if (sb && !sb.__hmEx) { sb.__hmEx = 1; sb.addEventListener('click', function () { lset(DONE + R.k, String(Date.now())); }); }
-    var h = title(R) + '<div class="ok"><b>تم العرض والتعليم.</b></div>';
-    h += R.abs.length ? '<div>«غياب بدون عذر» (بالأحمر): ' + ar(plan.length - excused.length) + '</div><ul>' + plan.map(function (s) { return '<li>' + esc(s.name) + (excused.indexOf(s) > -1 ? ' <span class="mu">(مُعلَّم بعذر — لم يُغيَّر)</span>' : '') + '</li>'; }).join('') + '</ul>'
-                      : '<div class="ok">لا غائبين في هذه الشعبة: كل الطلاب «حاضر».</div>';
-    if (miss.length) h += '<div class="er">لم أجدهم في الجدول (علّمهم يدويًا): ' + miss.map(function (x) { return esc(x.name); }).join('، ') + '</div>';
-    if (back.length) h += '<div class="s">أُعيدوا «حاضر» (بالأخضر) لأنهم ليسوا غائبين في بوابة المعلم: ' + back.map(function (s) { return esc(s.name); }).join('، ') + '</div>';
-    h += '<div style="margin-top:6px">راجع الجدول ثم اضغط <b>«حفظ»</b> في صفحة الوزارة.</div>' +
-      (sb ? '<button class="btn" id="hmExSv">اذهب إلى زر «حفظ»</button>' : '') +
-      '<button class="btn g" id="hmExBk">شعبة أخرى</button>' + logout();
-    bd.innerHTML = h; bindOut();
-    $('hmExBk').onclick = function () { DATA ? listView() : start(); };
-    if (sb) $('hmExSv').onclick = function () { sb.scrollIntoView({ block: 'center' }); sb.style.outline = '3px solid #7a1c22'; };
-    var first = plan[0] || back[0]; if (first) first.tr.scrollIntoView({ block: 'center' });
+    if (check) {
+      var wrong = put.filter(function (s) { return !s.abs.checked; }).concat(back);
+      return { wrong: wrong };
+    }
+    var changed = put.filter(function (s) { return !s.abs.checked; }).length + back.length;
+    put.forEach(function (s) { setRadio(s.abs); });
+    back.forEach(function (s) { setRadio(s.pres); });
+    return { put: put, exc: exc, back: back, miss: miss, changed: changed };
   }
 
-  // تُفتح النافذة تلقائيًا عند فتح الصفحة، وتُكمل الاختيار إن كانت الصفحة أُعيد تحميلها أثناءه
-  if (stateGet()) drive(); else open();
+  /* ---------- النافذة ---------- */
+  var DONE = 'hmExDone|';
+  var lget = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  var lset = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
+  var DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  function dLabel(d) { var p = String(d).split('-'); var dt = new Date(+p[0], +p[1] - 1, +p[2]); return DAYS[dt.getDay()] + ' ' + ar(+p[2]) + '/' + ar(+p[1]); }
+  function keyOf(x) { return [x.d, x.subj, x.grade, x.sec].join('|'); }
+  var DATA = null, busy = false;
+  function logout() { return '<div class="mu" style="margin-top:10px">مسجّل في بوابة المعلم — <a href="#" id="hmExOut">خروج</a></div>'; }
+  function bindOut() { var o = $('hmExOut'); if (o) o.onclick = function (e) { e.preventDefault(); sset(TOK, null); loginView(); }; }
+  window.addEventListener('beforeunload', function (e) { if (busy) { e.preventDefault(); e.returnValue = ''; } });
+
+  function start() {
+    if (busy) return;
+    if (!sget(TOK)) { loginView(); return; }
+    bd.innerHTML = '<div class="mu">جارٍ جلب غياب الامتحانات المرصود في بوابة المعلم…</div>';
+    tapi('getExamAbsLog', {}).then(function (d) { DATA = d; listView(); }).catch(function (e) {
+      if (!sget(TOK)) return;
+      bd.innerHTML = '<div class="er">' + esc(e.message) + '</div><button class="btn g" id="hmExRe">إعادة المحاولة</button>' + logout(); $('hmExRe').onclick = start; bindOut();
+    });
+  }
+  function exams() {
+    var ex = {};                                   // التاريخ|المادة ← {الصف ← {الشعبة ← عدد الغائبين}}
+    Object.keys(DATA.status || {}).forEach(function (k) {
+      var p = k.split('|'), e = p[0] + '|' + p[1];
+      ((ex[e] = ex[e] || {})[p[2]] = ex[e][p[2]] || {})[p[3]] = DATA.status[k];
+    });
+    (DATA.list || []).forEach(function (x) {
+      var e = x.d + '|' + x.subj, g = ((ex[e] = ex[e] || {})[x.grade] = ex[e][x.grade] || {});
+      if (g[x.sec] == null) g[x.sec] = DATA.list.filter(function (y) { return keyOf(y) === keyOf(x); }).length;
+    });
+    return ex;
+  }
+  function listView() {
+    var ex = exams(), keys = Object.keys(ex).sort().reverse();
+    if (!keys.length) { bd.innerHTML = '<div class="er">لم يُرصد أي غياب امتحانات في بوابة المعلم بعد.</div><button class="btn g" id="hmExRe">تحديث</button>' + logout(); $('hmExRe').onclick = start; bindOut(); return; }
+    var cur = sget('hmExSel'); if (keys.indexOf(cur) < 0) cur = keys[0];
+    var gs = ex[cur], gl = GRADES.filter(function (g) { return gs[g]; });
+    var cg = sget('hmExG'); if (cg !== '*' && gl.indexOf(cg) < 0) cg = gl[0];
+    var sstyle = 'width:100%;padding:7px;border-radius:8px;font:inherit;margin:3px 0 8px';
+    var h = '<div>الامتحان:</div><select id="hmExE" style="' + sstyle + '">' +
+      keys.map(function (k) { var p = k.split('|'); return '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(dLabel(p[0]) + ' — ' + p[1]) + '</option>'; }).join('') + '</select>' +
+      '<div>الصف:</div><select id="hmExG" style="' + sstyle + '">' + gl.map(function (g) { return '<option' + (g === cg ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') +
+      '<option value="*"' + (cg === '*' ? ' selected' : '') + '>كل الصفوف</option></select>';
+    var p0 = cur.split('|'), items = [];
+    (cg === '*' ? gl : [cg]).forEach(function (g) {
+      var secs = Object.keys(gs[g]).sort(function (a, b) { return a - b; });
+      h += '<div class="s"><b>' + esc(g) + '</b><div style="display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px">' + secs.map(function (sc) {
+        var n = gs[g][sc], it = { d: p0[0], subj: p0[1], grade: g, sec: sc, n: n }, k = keyOf(it), done = lget(DONE + k);
+        items.push(it);
+        return '<label style="white-space:nowrap;cursor:pointer"><input type="checkbox" class="hmExCb" data-i="' + (items.length - 1) + '"' + (done ? '' : ' checked') + '> <b>' + ar(sc) + '</b> ' +
+          '<span style="color:' + (n ? '#b3261e' : '#777') + '">(' + (n ? ar(n) + ' غ' : 'لا غياب') + ')</span>' + (done ? ' <span class="ok">✔</span>' : '') + '</label>';
+      }).join('') + '</div></div>';
+    });
+    h += '<div class="mu">✔ = حُفظت سابقًا من هذا الجهاز (غير محددة، ويمكن تحديدها لإعادة الحفظ). الشعب غير المرصودة في بوابة المعلم لا تظهر.</div>' +
+      '<button class="btn" id="hmExGo">إدخال الغياب وحفظه</button><button class="btn g" id="hmExRe">تحديث</button>' + logout();
+    bd.innerHTML = h; bindOut();
+    var cbs = bd.querySelectorAll('.hmExCb');
+    var cnt = function () { var n = [].filter.call(cbs, function (x) { return x.checked; }).length; $('hmExGo').textContent = 'إدخال الغياب وحفظه (' + ar(n) + ' شعبة)'; $('hmExGo').disabled = !n; };
+    [].forEach.call(cbs, function (x) { x.onchange = cnt; }); cnt();
+    $('hmExRe').onclick = start;
+    $('hmExE').onchange = function () { sset('hmExSel', this.value); listView(); };
+    $('hmExG').onchange = function () { sset('hmExG', this.value); listView(); };
+    $('hmExGo').onclick = function () {
+      var sel = [].filter.call(cbs, function (x) { return x.checked; }).map(function (x) { return items[+x.dataset.i]; });
+      if (!sel.length) return;
+      if (!confirm('سيُدخل السكربت غياب ' + ar(sel.length) + ' شعبة ويحفظها في البوابة التعليمية.\n(' + p0[1] + ' — ' + dLabel(p0[0]) + ')\nمتابعة؟')) return;
+      run(sel);
+    };
+  }
+
+  function run(items) {
+    busy = true;
+    bd.innerHTML = '<div id="hmExProg">جارٍ الإدخال… لا تغلق الصفحة ولا تنتقل منها.</div><div id="hmExLog"></div>';
+    var logEl = $('hmExLog'), rep = [], i = 0, ready = null;
+    var load = function () { return step(function (f) { f.src = location.href.split('#')[0]; }, 800, true); };
+    function nextItem() {
+      if (i >= items.length) return finish();
+      var it = items[i++], k = keyOf(it);
+      var abs = (DATA.list || []).filter(function (x) { return keyOf(x) === k; });
+      var L = '<b>' + esc(it.grade) + ' ' + ar(it.sec) + '</b> <span class="mu">(' + (abs.length ? ar(abs.length) + ' غائب' : 'لا غياب') + ')</span> ';
+      var line = document.createElement('div'); line.className = 's'; line.innerHTML = L + '<span class="mu st">جارٍ فتح الكشف…</span>';
+      $('hmExProg').textContent = 'جارٍ الإدخال (' + ar(i) + ' من ' + ar(items.length) + ')… لا تغلق الصفحة ولا تنتقل منها.';
+      logEl.appendChild(line); line.scrollIntoView({ block: 'nearest' });
+      var stt = function (t) { var e = line.querySelector('.st'); if (e) e.textContent = t; }, res = null;
+      Promise.resolve(ready || (ready = load()))
+        .then(function () { return openItem(it); })
+        .then(function (rows) {
+          res = apply(rows, abs, false);
+          var b = findBtn(IFR.contentDocument, /^حفظ$/); if (!b) throw new Error('لم أجد زر «حفظ» في الصفحة.');
+          if (b.disabled) throw new Error('زر «حفظ» مقفل في الصفحة.');
+          stt('جارٍ الحفظ…'); ALERTS = [];
+          return step(function () { b.click(); }, 2000);
+        })
+        .then(function () {
+          stt('جارٍ التحقق…');
+          var msgs = ALERTS.join(' | ');
+          return openItem(it).then(function (rows) {
+            var chk = apply(rows, abs, true);
+            if (chk.wrong.length) throw new Error('لم يُحفظ ' + ar(chk.wrong.length) + ' طالب كما يجب (' + chk.wrong.map(function (s) { return s.name; }).join('، ') + ').' + (msgs ? ' رسالة الصفحة: ' + msgs : ''));
+          });
+        })
+        .then(function () {
+          lset(DONE + k, String(Date.now()));
+          var note = '';
+          if (res.miss.length) note += '<div class="er">لم أجدهم في الجدول (أدخلهم يدويًا): ' + res.miss.map(function (x) { return esc(x.name); }).join('، ') + '</div>';
+          if (res.exc.length) note += '<div class="mu">مُعلَّمون «غياب بعذر» ولم يُغيَّروا: ' + res.exc.map(function (s) { return esc(s.name); }).join('، ') + '</div>';
+          if (res.back.length) note += '<div class="mu">أُعيدوا «حاضر»: ' + res.back.map(function (s) { return esc(s.name); }).join('، ') + '</div>';
+          line.innerHTML = L + '<span class="ok">✔ حُفظت</span>' + note;
+          rep.push(!res.miss.length);
+        })
+        .catch(function (e) {
+          line.innerHTML = L + '<span class="er">✖ ' + esc(e.message) + '</span>';
+          rep.push(false); ready = null;                     // تُحمَّل الصفحة من جديد للشعبة التالية
+          if (!sget(TOK)) i = items.length;
+        })
+        .then(nextItem);
+    }
+    function finish() {
+      busy = false;
+      var ok = rep.filter(Boolean).length;
+      $('hmExProg').innerHTML = '<b>' + (ok === rep.length ? '<span class="ok">تم الانتهاء</span>' : '<span class="er">انتهى مع ملاحظات</span>') + '</b>: ' + ar(ok) + ' من ' + ar(rep.length) + ' شعبة دون ملاحظات.';
+      var b = document.createElement('button'); b.className = 'btn g'; b.textContent = 'رجوع'; b.onclick = listView; bd.appendChild(b);
+    }
+    nextItem();
+  }
+
+  // تظهر النافذة مباشرة عند فتح الصفحة
+  open();
 })();
