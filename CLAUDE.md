@@ -89,7 +89,7 @@
 5. **لمدرسة أخرى:** املأ `MOE_CFG` في `moe.html` (`{api, grades, name}`) فيُمرَّر إلى `window.HM_MOE_CFG`. تركه `null` يُبقي سلوك مدرسة الشيخ حمدان كما هو.
 6. معرّفات عناصر صفحة الوزارة (`dgAttendanceSheet`، `_ddlAttendance`، `_cblSessions`، `ctl02_ddlCurrentPage`…) خارجة عن سيطرتنا. إذا غيّرت الوزارة صفحتها فهنا يقع الخلل.
 
-## أدوات البوابة التعليمية (٤ سكربتات)
+## أدوات البوابة التعليمية (٥ سكربتات)
 كلها تعمل داخل موقع الوزارة `https://moe.gov.om/SMS/...`. الثلاث الأولى تسجّل الدخول بحساب بوابة المعلم، وتلزمها صلاحية «النقل التلقائي» (`moveMarks`، عمود «نقل الدرجات» في «حسابات_الأنظمة») أو صاحب الصلاحيات.
 
 | # | الأداة | صفحة الوزارة | الملفات / التثبيت | دوال الخادم |
@@ -98,6 +98,7 @@
 | ٢ | نقل الدرجات | `ExamsUI/MarksDataEntry.aspx` (إدخال الدرجات، زر 📝 العائم) | `moe-marks.js`، Tampermonkey `moe-marks.user.js` أو إشارة من `moe-marks.html` | `moeMarksLogin`, `moeMarks`, `moeMarksGet`, `moeMarkMoved` |
 | ٣ | نقل الاستبانات (أولياء الأمور + الطلبة) | `Questionaires/QuestionaireMain.aspx` (لوحة «مزامنة الاستبانات») | `moe-surveys.js`، إشارة من `moe-surveys.html` أو Tampermonkey `moe-surveys.user.js`. يحل محل `tools/survey-sync.user.js` القديم (النسخ واللصق) في hamdan-backend | `moeSurveys`, `moeSurveysMarked` (← خادم أولياء الأمور `surveyExport`/`markSynced`) |
 | ٤ | اعتماد النتائج | `ExamsUI/examsadministration/SchoolInternalApproval.aspx` (الاعتماد الداخلي للمدرسة، زر «فحص الرصد» العائم) + نافذة التقارير `re.moe.gov.om/ReportEngine/*` | `moe-approval.user.js` (Tampermonkey، الإصدار 2.2). **وظيفته: إحصائية رقمية بعدد الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية، لكل صف وشعبة ومادة**، لأي اختبار مختار في الصفحة (التقويم المستمر، امتحان نهاية الفصل، العبارات الوصفية). لا يتصل بخادم بوابة المعلم ولا يحتاج تسجيل دخول. يفحص مواد صف واحد أو كل الصفوف عبر `WebForm_DoCallback`: المادة المكتملة تُعتمد تلقائيًا، والناقصة (`MarksNotFound` …) يُفتح تقريرها في نافذة `hmdRpt` ويُعدّ الطلبة الناقصون لكل شعبة. يعرض جدول (الصف/الشعبة × المادة) مع نسخ وتحميل صورة. فحص كل الصفوف يستمر بعد إعادة تحميل الصفحة عبر `sessionStorage` (`hmdBatchV1`). عدد الشعب في `SECTIONS`. يلزم السماح بالنوافذ المنبثقة لـ moe.gov.om. | — |
+| ٥ | غياب الامتحانات | `ExamsUI/StudentAbsenceCheat.aspx` (تسجيل حالات الغياب والغش، زر 🚫 العائم) | `moe-exam-abs.js`، Tampermonkey `moe-exam-abs.user.js`. يختار المستخدم الصف والاختبار (نهاية الفصل) والمادة والشعبة ويضغط «عرض»، فتُفتح النافذة: يجلب `getExamAbsLog` للصف ويصفّي الشعبة والمادة، ويطابق الطالب بالرقم المدرسي (`id` في عناصر القائمة) ثم بالاسم دون «بن/بنت»، ويضبط «غياب بدون عذر» للغائبين (`checked` دون click)، ويعيد «حاضر» لمن عُلِّم بدون عذر وليس غائبًا، ولا يلمس «غياب بعذر». الحفظ يضغطه المستخدم بنفسه. رمز الجلسة `hmExTok` | `moeMarksLogin`, `getExamAbsLog` |
 
 ## رصد الدرجات
 
