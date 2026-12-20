@@ -1996,7 +1996,7 @@ var MK_OPEN=null;   // مفتوح لكل المعلمين. لقفله «قريب
 var MK_PAUSE=false, MK_PAUSE_USERS=['14817022'];
 /* امتحان نهاية الفصل: لمن في MK_FINAL فقط (حتى المشرفون لا يرونه)؛ وبقية المعلمين التقويم المستمر فقط (تُخفى قائمة الاختبار).
  لفتحه للجميع: MK_FINAL = null (ومثلها MK_FINAL_USERS في الخادم) */
-var MK_FINAL=['14817022'];
+var MK_FINAL=null;   // فُتح لكل المعلمين ٢٠/١٢/٢٠٢٦ (كان ['14817022'])
 // في «عرض صفحة معلم» تُطبَّق حالة المعلم المعروض نفسه (لا صلاحية المشرف الذي يعرضها)
 function mkFinalOk(){ if(!MK_FINAL) return true; if(S.viewAs) return MK_FINAL.indexOf(String(S.civil||''))>-1; return MK_FINAL.indexOf(String(mkMyCivil()))>-1; }
 function mkMyCivil(){ if(!S.viewAs) return S.civil||''; try{ return (JSON.parse(lget('absProfile')||'{}').civil)||''; }catch(e){ return ''; } }
