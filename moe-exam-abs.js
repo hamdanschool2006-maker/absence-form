@@ -125,10 +125,29 @@
     });
     return out;
   }
+  // الأزرار في صفحة الوزارة قد تكون صورًا بلا نص: يُبحث بالنص، ثم بـ alt/title للصورة، ثم بالمعرّف واسم ملف الصورة
+  var BTN_EN = { 'عرض': /show|view|display|search|btnok|retrieve/i, 'حفظ': /save/i };
   function findBtn(d, re) {
-    return [].slice.call(d.querySelectorAll('input[type=submit],input[type=button],input[type=image],button,a')).filter(function (b) {
-      return !b.closest('#hmEx') && b.id !== 'hmExFab' && re.test(nz(b.value || b.title || b.alt || txt(b)));
+    var c = [].slice.call(d.querySelectorAll('input[type=submit],input[type=button],input[type=image],button,a,img[onclick]')).filter(function (b) {
+      return !b.closest('#hmEx') && b.id !== 'hmExFab' && !(b.tagName === 'IMG' && b.closest('a,button'));
+    });
+    var label = function (b) {
+      var im = b.tagName === 'A' || b.tagName === 'BUTTON' ? b.querySelector('img') : null;
+      return nz(b.value || b.title || b.alt || txt(b) || (im && (im.alt || im.title)) || '');
+    };
+    var hit = c.filter(function (b) { return re.test(label(b)); })[0];
+    if (hit) return hit;
+    var word = /حفظ/.test(String(re)) ? 'حفظ' : 'عرض', en = BTN_EN[word];
+    return c.filter(function (b) {
+      var im = b.tagName === 'IMG' || b.type === 'image' ? b : b.querySelector && b.querySelector('img');
+      var key = [b.id, b.name, b.getAttribute('href'), b.getAttribute('onclick'), im && im.getAttribute('src')].join(' ');
+      return en.test(key) && !/cancel|clear|reset|print|export|excel/i.test(key);
     })[0] || null;
+  }
+  function btnList(d) {
+    return [].slice.call(d.querySelectorAll('input[type=submit],input[type=button],input[type=image],button')).map(function (b) {
+      return (b.id || b.name || '?') + (b.value ? '=' + b.value : '') + (b.src ? '[' + String(b.src).split('/').pop() + ']' : '');
+    }).join('، ') || 'لا شيء';
   }
   function setRadio(r) { if (!r.checked) r.checked = true; }   // دون click حتى لا تُرسل الصفحة طلبًا عند كل خيار
   function bodyText(d) { return d.body ? txt(d.body) : ''; }
@@ -200,7 +219,7 @@
           if (pass++ < 3) { i = 0; return sleep(800).then(next); }
           throw new Error('تغيّرت قائمة «' + LBL[bad[0]] + '» في الصفحة قبل العرض.');
         }
-        var b = findBtn(d, /^عرض$/); if (!b) throw new Error('لم أجد زر «عرض» في الصفحة.');
+        var b = findBtn(d, /^عرض$/); if (!b) throw new Error('لم أجد زر «عرض» في الصفحة. الأزرار الموجودة: ' + btnList(d));
         return step(function () { b.click(); }, 1500).then(function () {
           return (function poll(t0) {
             var r = roster(IFR.contentDocument);
@@ -325,7 +344,7 @@
         .then(function () { return openItem(it); })
         .then(function (rows) {
           res = apply(rows, abs, false);
-          var b = findBtn(IFR.contentDocument, /^حفظ$/); if (!b) throw new Error('لم أجد زر «حفظ» في الصفحة.');
+          var b = findBtn(IFR.contentDocument, /^حفظ$/); if (!b) throw new Error('لم أجد زر «حفظ» في الصفحة. الأزرار الموجودة: ' + btnList(IFR.contentDocument));
           if (b.disabled) throw new Error('زر «حفظ» مقفل في الصفحة.');
           stt('جارٍ الحفظ…'); ALERTS = [];
           return step(function () { b.click(); }, 2000);
