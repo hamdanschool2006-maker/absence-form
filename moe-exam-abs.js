@@ -35,7 +35,7 @@
     'background:#fff;border:2px solid #7a1c22;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.25);font:15px/1.6 Tahoma,Arial,sans-serif;color:#222;direction:rtl;text-align:right}' +
     '#hmEx .hd{background:#7a1c22;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:bold}' +
     '#hmEx .hd button{background:none;border:0;color:#fff;font-size:20px;cursor:pointer}' +
-    '#hmEx .bd{padding:14px}#hmEx input{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #bbb;border-radius:8px;margin:3px 0 9px;font:inherit}' +
+    '#hmEx .bd{padding:14px}#hmEx input[type=text],#hmEx input[type=password]{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #bbb;border-radius:8px;margin:3px 0 9px;font:inherit}' +
     '#hmEx .btn{display:block;width:100%;padding:10px;border:0;border-radius:10px;background:#7a1c22;color:#fff;font:bold 16px Tahoma,Arial;cursor:pointer;margin-top:10px}' +
     '#hmEx .btn[disabled]{opacity:.5;cursor:default}#hmEx .btn.g{background:#eee;color:#333}' +
     '#hmEx .s{border:1px solid #e5d9c3;border-radius:10px;padding:7px 10px;margin:6px 0;background:#fbf7ef}' +
@@ -267,53 +267,43 @@
       bd.innerHTML = '<div class="er">' + esc(e.message) + '</div><button class="btn g" id="hmExRe">إعادة المحاولة</button>' + logout(); $('hmExRe').onclick = start; bindOut();
     });
   }
-  function exams() {
-    var ex = {};                                   // التاريخ|المادة ← {الصف ← {الشعبة ← عدد الغائبين}}
-    Object.keys(DATA.status || {}).forEach(function (k) {
-      var p = k.split('|'), e = p[0] + '|' + p[1];
-      ((ex[e] = ex[e] || {})[p[2]] = ex[e][p[2]] || {})[p[3]] = DATA.status[k];
-    });
-    (DATA.list || []).forEach(function (x) {
-      var e = x.d + '|' + x.subj, g = ((ex[e] = ex[e] || {})[x.grade] = ex[e][x.grade] || {});
-      if (g[x.sec] == null) g[x.sec] = DATA.list.filter(function (y) { return keyOf(y) === keyOf(x); }).length;
-    });
-    return ex;
+  // كل الشعب المرصودة، مجمّعة بالتاريخ: التاريخ ← [{d, subj, grade, sec, n}]
+  function byDate() {
+    var m = {}, seen = {};
+    var add = function (d, subj, grade, sec, n) { var k = [d, subj, grade, sec].join('|'); if (seen[k]) return; seen[k] = 1; (m[d] = m[d] || []).push({ d: d, subj: subj, grade: grade, sec: sec, n: n }); };
+    Object.keys(DATA.status || {}).forEach(function (k) { var p = k.split('|'); add(p[0], p[1], p[2], p[3], DATA.status[k]); });
+    (DATA.list || []).forEach(function (x) { add(x.d, x.subj, x.grade, x.sec, DATA.list.filter(function (y) { return keyOf(y) === keyOf(x); }).length); });
+    Object.keys(m).forEach(function (d) { m[d].sort(function (a, b) { return GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade) || a.sec - b.sec; }); });
+    return m;
   }
   function listView() {
-    var ex = exams(), keys = Object.keys(ex).sort().reverse();
-    if (!keys.length) { bd.innerHTML = '<div class="er">لم يُرصد أي غياب امتحانات في بوابة المعلم بعد.</div><button class="btn g" id="hmExRe">تحديث</button>' + logout(); $('hmExRe').onclick = start; bindOut(); return; }
-    var cur = sget('hmExSel'); if (keys.indexOf(cur) < 0) cur = keys[0];
-    var gs = ex[cur], gl = GRADES.filter(function (g) { return gs[g]; });
-    var cg = sget('hmExG'); if (cg !== '*' && gl.indexOf(cg) < 0) cg = gl[0];
-    var sstyle = 'width:100%;padding:7px;border-radius:8px;font:inherit;margin:3px 0 8px';
-    var h = '<div>الامتحان:</div><select id="hmExE" style="' + sstyle + '">' +
-      keys.map(function (k) { var p = k.split('|'); return '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(dLabel(p[0]) + ' — ' + p[1]) + '</option>'; }).join('') + '</select>' +
-      '<div>الصف:</div><select id="hmExG" style="' + sstyle + '">' + gl.map(function (g) { return '<option' + (g === cg ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') +
-      '<option value="*"' + (cg === '*' ? ' selected' : '') + '>كل الصفوف</option></select>';
-    var p0 = cur.split('|'), items = [];
-    (cg === '*' ? gl : [cg]).forEach(function (g) {
-      var secs = Object.keys(gs[g]).sort(function (a, b) { return a - b; });
-      h += '<div class="s"><b>' + esc(g) + '</b><div style="display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px">' + secs.map(function (sc) {
-        var n = gs[g][sc], it = { d: p0[0], subj: p0[1], grade: g, sec: sc, n: n }, k = keyOf(it), done = lget(DONE + k);
-        items.push(it);
-        return '<label style="white-space:nowrap;cursor:pointer"><input type="checkbox" class="hmExCb" data-i="' + (items.length - 1) + '"' + (done ? '' : ' checked') + '> <b>' + ar(sc) + '</b> ' +
-          '<span style="color:' + (n ? '#b3261e' : '#777') + '">(' + (n ? ar(n) + ' غ' : 'لا غياب') + ')</span>' + (done ? ' <span class="ok">✔</span>' : '') + '</label>';
-      }).join('') + '</div></div>';
+    var m = byDate(), dates = Object.keys(m).sort().reverse();
+    if (!dates.length) { bd.innerHTML = '<div class="er">لم يُرصد أي غياب امتحانات في بوابة المعلم بعد.</div><button class="btn g" id="hmExRe">تحديث</button>' + logout(); $('hmExRe').onclick = start; bindOut(); return; }
+    var cur = sget('hmExDay'); if (dates.indexOf(cur) < 0) cur = dates[0];
+    var items = m[cur];
+    var h = '<div>يوم الامتحان:</div><select id="hmExD" style="width:100%;padding:7px;border-radius:8px;font:inherit;margin:3px 0 8px">' +
+      dates.map(function (d) { return '<option value="' + d + '"' + (d === cur ? ' selected' : '') + '>' + esc(dLabel(d)) + '</option>'; }).join('') + '</select>';
+    GRADES.forEach(function (g) {
+      var its = items.filter(function (x) { return x.grade === g; }); if (!its.length) return;
+      var subs = its.map(function (x) { return x.subj; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+      var nAbs = its.reduce(function (t, x) { return t + (+x.n || 0); }, 0);
+      var withAbs = its.filter(function (x) { return +x.n; }).map(function (x) { return ar(x.sec) + ' (' + ar(x.n) + ')'; });
+      h += '<div class="s"><b>' + esc(g) + '</b> — ' + esc(subs.join('، ')) + '<br><span class="mu">' + ar(its.length) + ' شعبة مرصودة، ' + ar(nAbs) + ' غائب' +
+        (withAbs.length ? '<br>غياب في الشعب: ' + withAbs.join('، ') : '') + '</span></div>';
     });
-    h += '<div class="mu">✔ = حُفظت سابقًا من هذا الجهاز (غير محددة، ويمكن تحديدها لإعادة الحفظ). الشعب غير المرصودة في بوابة المعلم لا تظهر.</div>' +
-      '<button class="btn" id="hmExGo">إدخال الغياب وحفظه</button><button class="btn g" id="hmExRe">تحديث</button>' + logout();
+    var total = items.reduce(function (t, x) { return t + (+x.n || 0); }, 0);
+    h += '<div class="mu">ينقل السكربت غياب هذا اليوم لكل الصفوف والشعب المرصودة في بوابة المعلم: الغائب «غياب بدون عذر» والباقون «حاضر»، ويحفظ كل شعبة ثم يتحقق منها. الشعب غير المرصودة في بوابة المعلم لا تُلمس.</div>' +
+      '<div id="hmExCf"><button class="btn" id="hmExGo">نقل غياب ' + esc(dLabel(cur)) + ' (' + ar(items.length) + ' شعبة، ' + ar(total) + ' غائب)</button></div>' +
+      '<button class="btn g" id="hmExRe">تحديث</button>' + logout();
     bd.innerHTML = h; bindOut();
-    var cbs = bd.querySelectorAll('.hmExCb');
-    var cnt = function () { var n = [].filter.call(cbs, function (x) { return x.checked; }).length; $('hmExGo').textContent = 'إدخال الغياب وحفظه (' + ar(n) + ' شعبة)'; $('hmExGo').disabled = !n; };
-    [].forEach.call(cbs, function (x) { x.onchange = cnt; }); cnt();
     $('hmExRe').onclick = start;
-    $('hmExE').onchange = function () { sset('hmExSel', this.value); listView(); };
-    $('hmExG').onchange = function () { sset('hmExG', this.value); listView(); };
+    $('hmExD').onchange = function () { sset('hmExDay', this.value); listView(); };
     $('hmExGo').onclick = function () {
-      var sel = [].filter.call(cbs, function (x) { return x.checked; }).map(function (x) { return items[+x.dataset.i]; });
-      if (!sel.length) return;
-      if (!confirm('سيُدخل السكربت غياب ' + ar(sel.length) + ' شعبة ويحفظها في البوابة التعليمية.\n(' + p0[1] + ' — ' + dLabel(p0[0]) + ')\nمتابعة؟')) return;
-      run(sel);
+      // تأكيد داخل النافذة (صفحة الوزارة تستبدل confirm بنافذة خاصة لا تعيد جوابًا)
+      $('hmExCf').innerHTML = '<div class="s" style="margin-top:10px">سيُدخل غياب <b>' + ar(items.length) + '</b> شعبة ويحفظها في البوابة التعليمية. متابعة؟' +
+        '<button class="btn" id="hmExYes">نعم، ابدأ</button><button class="btn g" id="hmExNo">إلغاء</button></div>';
+      $('hmExYes').onclick = function () { run(items.slice()); };
+      $('hmExNo').onclick = listView;
     };
   }
 
@@ -326,7 +316,7 @@
       if (i >= items.length) return finish();
       var it = items[i++], k = keyOf(it);
       var abs = (DATA.list || []).filter(function (x) { return keyOf(x) === k; });
-      var L = '<b>' + esc(it.grade) + ' ' + ar(it.sec) + '</b> <span class="mu">(' + (abs.length ? ar(abs.length) + ' غائب' : 'لا غياب') + ')</span> ';
+      var L = '<b>' + esc(it.grade) + ' ' + ar(it.sec) + '</b> — ' + esc(it.subj) + ' <span class="mu">(' + (abs.length ? ar(abs.length) + ' غائب' : 'لا غياب') + ')</span> ';
       var line = document.createElement('div'); line.className = 's'; line.innerHTML = L + '<span class="mu st">جارٍ فتح الكشف…</span>';
       $('hmExProg').textContent = 'جارٍ الإدخال (' + ar(i) + ' من ' + ar(items.length) + ')… لا تغلق الصفحة ولا تنتقل منها.';
       logEl.appendChild(line); line.scrollIntoView({ block: 'nearest' });
