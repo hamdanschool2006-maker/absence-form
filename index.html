@@ -1266,7 +1266,7 @@ document.querySelectorAll('#notifyView .nchip').forEach(b=>b.onclick=()=>{
 $('goNotify').onclick=()=>{ if(!S.notify) return; ntInit(); show('notifyView'); };
 /* إدارة الصلاحيات: getPermissions / setPermission في الخادم (لصاحب الرقم في PERM_OWNERS فقط) */
 var PM=null, PM_SEL='', PM_DRAFT={}, PM_ALLV=null;
-const PM_T={canLog:'سجل غياب الطلاب',canStats:'سجل دخول البوابة',admin:'عرض صفحة معلم',moveMarks:'النقل للبوابة التعليمية',notify:'رسائل واتساب للطلاب',examAbs:'سجل غياب الامتحانات',mkStats:'متابعة رصد الدرجات'};   // أسماء الصلاحيات المعروضة (تتقدّم على أسماء الخادم)                 // عمود «المشرفين» في الورقة
+const PM_T={canLog:'سجل غياب الطلاب',canStats:'سجل دخول البوابة',admin:'عرض صفحة معلم',moveMarks:'النقل للبوابة التعليمية',notify:'رسائل واتساب للطلاب',examAbs:'رصد غياب الامتحانات',mkStats:'متابعة رصد الدرجات'};   // أسماء الصلاحيات المعروضة (تتقدّم على أسماء الخادم)                 // عمود «المشرفين» في الورقة
 const pmT=x=>PM_T[x.k]||x.t;
 const PM_D={moveMarks:'نقل غياب الطلاب، واستبانات الطلاب وأولياء الأمور، والدرجات إلى البوابة التعليمية'};   // الوصف يظهر فورًا قبل نشر الخادم
 const pmD=x=>PM_D[x.k]||x.d;
