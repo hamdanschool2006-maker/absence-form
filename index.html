@@ -818,6 +818,8 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
   <!-- إدارة الصلاحيات (لصاحب الرقم في PERM_OWNERS في الخادم) -->
   <section id="permView" class="hidden">
     <h2 class="title">إدارة الصلاحيات</h2>
+    <button class="btn" id="pmRefresh" type="button" style="width:100%;margin-bottom:6px">🔄 تحديث البوابة</button>
+    <div class="pmhint" id="pmRefreshMsg" style="margin-bottom:14px">بعد أي تعديل يدوي في ملفات Google Sheets (الصلاحيات، الحسابات، الدرجات): يطبّقه على الجميع فورًا، بدل «تحديث النموذج الآن» من الحاسوب.</div>
     <div class="pmstats" id="pmStats"></div>
     <div class="pmtop">
       <input class="ctl" id="pmQ" type="search" placeholder="ابحث باسم المعلم أو رقمه" autocomplete="off">
@@ -1312,6 +1314,12 @@ function pmRender(){
         return '<div class="pmr'+(x.k in PM_DRAFT?' chg':'')+'"><span>'+esc(pmT(x))+'<small>'+esc(pmD(x))+'</small></span><button class="sw" type="button" role="switch" aria-checked="'+(v?'true':'false')+'" aria-label="'+esc(pmT(x)+': '+t.name)+'" data-k="'+x.k+'"'+(t.fixed?' disabled':'')+'></button></div>'; }).join('')+
       (t.fixed?'':'<div class="pmacts"><button class="btn" id="pmSave" type="button"'+(nChg?'':' disabled')+'>حفظ'+(nChg?' ('+ar(nChg)+')':'')+'</button><button class="pmcancel" id="pmCancel" type="button"'+(nChg?'':' disabled')+'>إلغاء</button></div>')+'</div>';
 }
+$('pmRefresh').onclick=async()=>{
+  const b=$('pmRefresh'); if(b.disabled) return; b.disabled=true; b.textContent='جارٍ التحديث…';
+  try{ const r=await call('adminRefresh',S.token); $('pmRefreshMsg').textContent='✔ تم التحديث '+(r&&r.at?ar(r.at.slice(11)):'')+'. ستظهر التعديلات للجميع في طلبهم التالي.'; toast('تم تحديث البوابة.'); PM=null; pmLoad(); }
+  catch(e){ const m=msg(e); toast(/غير معروف|Unknown|unknown/.test(m)?'يلزم نشر النسخة الجديدة من الخادم أولًا.':m,true); handleErr(e); }
+  finally{ b.disabled=false; b.textContent='🔄 تحديث البوابة'; }
+};
 $('pmQ').oninput=()=>{ PM_SEL=''; PM_DRAFT={}; pmAllShow(false); pmRender(); };
 $('pmRes').onclick=e=>{ const b=e.target.closest('.pmi'); if(!b) return; PM_SEL=b.dataset.c; PM_DRAFT={}; $('pmQ').value=''; pmRender(); };
 $('pmCard').onclick=async e=>{
