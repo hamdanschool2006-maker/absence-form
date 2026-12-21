@@ -787,6 +787,7 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
   </section>
   <section id="examLogView" class="hidden">
     <h2 class="title">سجل الغياب عن الامتحانات</h2>
+    <div class="field" style="margin-bottom:12px"><label for="elD">اليوم والتاريخ</label><select class="ctl" id="elD"></select></div>
     <div class="two">
       <div class="field"><label for="elG">الصف</label><select class="ctl" id="elG"></select></div>
       <div class="field"><label for="elS">الشعبة</label><select class="ctl" id="elS"></select></div>
@@ -1448,16 +1449,26 @@ const EL_G=['السابع','الثامن','التاسع','العاشر'];
 const elOpt=(v,t)=>'<option value="'+esc(v)+'">'+esc(t)+'</option>';
 $('goExLog').onclick=()=>{ if(!$('elG').options.length){ $('elG').innerHTML=elOpt('','الكل')+EL_G.map(g=>elOpt(g,g)).join(''); elDeps(); } show('examLogView'); };
 $('elBack').onclick=()=>show('examView');
+// أيام الامتحانات من جدول الامتحانات (EXAMS)، مرتبة بالتاريخ، لكل الصفوف أو للصف المختار
+function elDays(){
+  const g=$('elG').value, ds=[];
+  Object.values(EXAMS).forEach(t=>{ if(!g||t.g.indexOf(g)>-1) t.l.forEach(x=>{ if(ds.indexOf(x[0])<0) ds.push(x[0]); }); });
+  ds.sort(); const cur=$('elD').value;
+  $('elD').innerHTML=elOpt('','كل الأيام')+ds.map(d=>elOpt(d,exDay(d)+' '+exDM(d))).join('');
+  if(ds.indexOf(cur)>-1) $('elD').value=cur;
+}
 function elDeps(){
   const g=$('elG').value, c=(S.classes||[]).find(x=>x.grade===g);
   $('elS').innerHTML=elOpt('','الكل')+(c?c.sections.map(x=>elOpt(x,ar(x))).join(''):''); $('elS').disabled=!g;
-  const subs=[]; Object.values(EXAMS).forEach(t=>{ if(!g||t.g.indexOf(g)>-1) t.l.forEach(x=>{ if(subs.indexOf(x[1])<0) subs.push(x[1]); }); });
+  elDays();
+  const d=$('elD').value, subs=[]; Object.values(EXAMS).forEach(t=>{ if(!g||t.g.indexOf(g)>-1) t.l.forEach(x=>{ if((!d||x[0]===d)&&subs.indexOf(x[1])<0) subs.push(x[1]); }); });
   const cur=$('elJ').value; $('elJ').innerHTML=elOpt('','الكل')+subs.map(x=>elOpt(x,x)).join(''); if(subs.indexOf(cur)>-1) $('elJ').value=cur;
 }
 $('elG').onchange=elDeps;
+$('elD').onchange=elDeps;
 $('elShow').onclick=()=>elLoad();
 async function elLoad(){
-  const f={grade:$('elG').value,section:$('elS').value,subj:$('elJ').value}, my=++EL.seq, b=$('elShow');
+  const f={date:$('elD').value,grade:$('elG').value,section:$('elS').value,subj:$('elJ').value}, my=++EL.seq, b=$('elShow');
   b.disabled=true; b.textContent='جارٍ العرض…'; $('elSum').innerHTML=''; $('elImg').classList.add('hidden'); $('elWrap').innerHTML='<div class="empty">جارٍ التحميل…</div>';
   try{ const r=await call('getExamAbsLog',S.token,f); if(my!==EL.seq) return; EL.data=r; EL.f=f; elRender(); }
   catch(e){ if(my===EL.seq) $('elWrap').innerHTML='<div class="empty">'+esc(msg(e))+'</div>'; handleErr(e); }
@@ -1468,7 +1479,7 @@ function elRender(){
   // كل امتحان لكل صف بترتيب التاريخ ثم الصف
   EL_G.forEach(g=>{ if(f.grade&&f.grade!==g) return;
     const T=Object.values(EXAMS).find(t=>t.g.indexOf(g)>-1); if(!T) return;
-    T.l.forEach(x=>{ if(f.subj&&f.subj!==x[1]) return;
+    T.l.forEach(x=>{ if(f.subj&&f.subj!==x[1]) return; if(f.date&&f.date!==x[0]) return;
       const pre=x[0]+'|'+x[1]+'|'+g+'|';
       const abs=EL.data.list.filter(r=>r.d===x[0]&&r.subj===x[1]&&r.grade===g);
       const secs=new Set(Object.keys(st).filter(k=>k.indexOf(pre)===0).map(k=>k.slice(pre.length)));
@@ -1512,7 +1523,7 @@ $('elImg').onclick=async()=>{
     c.fillStyle=C.bg; c.fillRect(0,0,W,H);
     c.fillStyle=C.mar; c.fillRect(0,0,W,hdH);
     T('سجل الغياب عن الامتحانات',W-M,56,F(2,48),'#fff');
-    const flt=[f.grade?'الصف '+f.grade:'كل الصفوف',f.section?'الشعبة '+ar(f.section):(f.grade?'كل الشعب':''),f.subj||'كل المواد'].filter(Boolean).join(' · ');
+    const flt=[f.date?exDay(f.date)+' '+exDM(f.date):'',f.grade?'الصف '+f.grade:'كل الصفوف',f.section?'الشعبة '+ar(f.section):(f.grade?'كل الشعب':''),f.subj||'كل المواد'].filter(Boolean).join(' · ');
     T(flt,W-M,112,fit(flt,W-2*M-200,26,1),'#f6d9a0');
     const now=muscatNow(); T(ar(now.getUTCDate()+'/'+(now.getUTCMonth()+1)+'/'+now.getUTCFullYear()),M,56,F(1,22),'#fff','left');
     const tot=G0.reduce((n,G)=>n+G.abs.length,0);
@@ -1544,7 +1555,7 @@ $('elImg').onclick=async()=>{
     const out=document.createElement('canvas'), Hc=Math.ceil((y+60)*SC); out.width=W*SC; out.height=Math.min(Hc,H*SC);
     out.getContext('2d').drawImage(cv,0,0);
     const blob=await new Promise(res=>out.toBlob(res,'image/png'));
-    const nm='ExamAbsence'+(f.grade?'-G'+(EL_G.indexOf(f.grade)+7):'')+(f.section?'-S'+f.section:'')+'.png';
+    const nm='ExamAbsence'+(f.date?'-D'+f.date.slice(5).replace('-',''):'')+(f.grade?'-G'+(EL_G.indexOf(f.grade)+7):'')+(f.section?'-S'+f.section:'')+'.png';
     await deliverFile(blob,nm); toast('تم حفظ الصورة في جهازك.');
   }catch(e){ toast(msg(e),true); }
   finally{ btn.disabled=false; btn.textContent=old; }
