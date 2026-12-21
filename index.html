@@ -797,6 +797,7 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
     <div class="field" style="margin-top:12px"><label for="elJ">المادة</label><select class="ctl" id="elJ"></select></div>
     <button class="btn" id="elShow" type="button" style="margin-top:16px">عرض</button>
     <div id="elSum" style="margin-top:14px"></div>
+    <button class="btn hidden" id="elImg" type="button" style="margin:4px 0 12px">🖼️ حفظ السجل كصورة</button>
     <div id="elWrap"></div>
     <button class="back" id="elBack">› رجوع للخلف</button>
   </section>
@@ -1460,7 +1461,7 @@ $('elG').onchange=elDeps;
 $('elShow').onclick=()=>elLoad();
 async function elLoad(){
   const f={grade:$('elG').value,section:$('elS').value,subj:$('elJ').value}, my=++EL.seq, b=$('elShow');
-  b.disabled=true; b.textContent='جارٍ العرض…'; $('elSum').innerHTML=''; $('elWrap').innerHTML='<div class="empty">جارٍ التحميل…</div>';
+  b.disabled=true; b.textContent='جارٍ العرض…'; $('elSum').innerHTML=''; $('elImg').classList.add('hidden'); $('elWrap').innerHTML='<div class="empty">جارٍ التحميل…</div>';
   try{ const r=await call('getExamAbsLog',S.token,f); if(my!==EL.seq) return; EL.data=r; EL.f=f; elRender(); }
   catch(e){ if(my===EL.seq) $('elWrap').innerHTML='<div class="empty">'+esc(msg(e))+'</div>'; handleErr(e); }
   finally{ if(my===EL.seq){ b.disabled=false; b.textContent='عرض'; } }
@@ -1481,6 +1482,7 @@ function elRender(){
   });
   groups.sort((a,b)=>a.x[0]<b.x[0]?-1:a.x[0]>b.x[0]?1:EL_G.indexOf(a.g)-EL_G.indexOf(b.g));
   const tot=groups.reduce((n,G)=>n+G.abs.length,0);
+  EL.groups=groups; $('elImg').classList.toggle('hidden',!groups.length);
   $('elSum').innerHTML=groups.length?'<div class="pmhint">مجموع حالات الغياب: '+ar(tot)+'</div>':'';
   if(!groups.length){ $('elWrap').innerHTML='<div class="empty">لم يُرصد غياب لهذا الاختيار بعد.</div>'; return; }
   const nSec=g=>{ const c=(S.classes||[]).find(c=>c.grade===g); return c?c.sections.length:0; };
@@ -1493,6 +1495,63 @@ function elRender(){
       rows.map(r=>'<div class="elr"><span class="sc">شعبة '+ar(r.sec)+'</span><span class="nm">'+esc(r.name)+(r.note?'<small>'+esc(r.note)+'</small>':'')+'</span></div>').join('')+'</div>';
   }).join('');
 }
+
+/* حفظ السجل المعروض صورة PNG (عرض ١٠٨٠ بدقة ×٢، والطول حسب عدد الغائبين) */
+$('elImg').onclick=async()=>{
+  const G0=EL.groups||[], f=EL.f||{}, btn=$('elImg'); if(!G0.length) return;
+  btn.disabled=true; const old=btn.textContent; btn.textContent='جارٍ تجهيز الصورة…';
+  try{
+    try{ await document.fonts.load('800 40px Tajawal'); await document.fonts.load('700 20px Tajawal'); await document.fonts.load('400 20px Tajawal'); }catch(e){}
+    const nSec=g=>{ const c=(S.classes||[]).find(c=>c.grade===g); return c?c.sections.length:0; };
+    const W=1080, M=36, SC=2, hdH=150, gH=96, rH=46, gap=22, rows=G0.reduce((n,G)=>n+Math.max(1,G.abs.length),0);
+    const H=Math.max(1350,hdH+90+G0.length*(gH+gap)+rows*rH+110);
+    const cv=document.createElement('canvas'); cv.width=W*SC; cv.height=H*SC;
+    const c=cv.getContext('2d'); c.scale(SC,SC); c.direction='rtl'; c.textBaseline='middle';
+    const C={bg:'#f6efe3',card:'#ffffff',ink:'#2a2118',mu:'#7a6b57',mar:'#7a2630',line:'#eadfce',red:'#b3261e',chip:'#f8e3e1',gr:'#1d7a3a'};
+    const F=(w,z)=>(w==2?'800 ':w?'700 ':'400 ')+z+'px Tajawal, Tahoma, Arial, sans-serif';
+    const T=(tx,x,y,font,col,al)=>{ c.font=font; c.fillStyle=col; c.textAlign=al||'right'; c.fillText(tx,x,y); };
+    const fit=(tx,w,z,wt)=>{ let q=z; c.font=F(wt,q); while(q>11&&c.measureText(tx).width>w){ q--; c.font=F(wt,q); } return F(wt,q); };
+    const rr=(x,y,w,h,r,col)=>{ c.fillStyle=col; c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); c.fill(); };
+    c.fillStyle=C.bg; c.fillRect(0,0,W,H);
+    c.fillStyle=C.mar; c.fillRect(0,0,W,hdH);
+    T('سجل الغياب عن الامتحانات',W-M,56,F(2,48),'#fff');
+    const flt=[f.grade?'الصف '+f.grade:'كل الصفوف',f.section?'الشعبة '+ar(f.section):(f.grade?'كل الشعب':''),f.subj||'كل المواد'].filter(Boolean).join(' · ');
+    T(flt,W-M,112,fit(flt,W-2*M-200,26,1),'#f6d9a0');
+    const now=muscatNow(); T(ar(now.getUTCDate()+'/'+(now.getUTCMonth()+1)+'/'+now.getUTCFullYear()),M,56,F(1,22),'#fff','left');
+    const tot=G0.reduce((n,G)=>n+G.abs.length,0);
+    let y=hdH+40;
+    T('مدرسة الشيخ حمدان بن خميس اليوسفي (٧-١٠) صباحي',W-M,y,F(1,22),C.ink);
+    T('مجموع حالات الغياب: '+ar(tot),M,y,F(2,24),C.mar,'left');
+    y+=40;
+    G0.forEach(G=>{
+      const L=G.abs.slice().sort((a,b)=>Number(a.sec)-Number(b.sec)||Number(a.m)-Number(b.m));
+      const h=gH+Math.max(1,L.length)*rH+12;
+      rr(M,y,W-2*M,h,18,C.card); c.fillStyle=C.mar; c.fillRect(W-M-7,y+16,7,gH-34);
+      T(G.x[1]+' — '+G.g,W-M-26,y+34,F(2,30),C.ink);
+      const info=exDay(G.x[0])+' '+exDM(G.x[0])+' · '+(f.section?'الشعبة '+ar(f.section):'رُصدت '+ar(G.secs.size)+(nSec(G.g)?' من '+ar(nSec(G.g)):'')+' شعب');
+      T(info,W-M-26,y+70,F(0,20),C.mu);
+      const bt=L.length?'غائب '+ar(L.length):'لا غياب'; c.font=F(2,22); const bw=c.measureText(bt).width+34;
+      rr(M+20,y+20,bw,40,20,L.length?C.chip:'#e3f4e6'); T(bt,M+20+bw/2,y+41,F(2,22),L.length?C.red:C.gr,'center');
+      let yy=y+gH;
+      if(!L.length){ T('لم يغب أحد في الشعب المرصودة.',W-M-26,yy+rH/2,F(0,21),C.mu); }
+      L.forEach((r,i)=>{
+        c.fillStyle=C.line; c.fillRect(M+20,yy,W-2*M-40,1);
+        const sc='شعبة '+ar(r.sec); T(sc,W-M-26,yy+rH/2,F(2,22),C.mar);
+        const nx=W-M-140, nt=r.name+(r.note?'  ('+r.note+')':'');
+        T(nt,nx,yy+rH/2,fit(nt,nx-M-30,23,0),C.ink);
+        yy+=rH;
+      });
+      y+=h+gap;
+    });
+    T('من بوابة المعلم — مدرسة الشيخ حمدان بن خميس اليوسفي',W/2,y+24,F(0,18),C.mu,'center');
+    const out=document.createElement('canvas'), Hc=Math.ceil((y+60)*SC); out.width=W*SC; out.height=Math.min(Hc,H*SC);
+    out.getContext('2d').drawImage(cv,0,0);
+    const blob=await new Promise(res=>out.toBlob(res,'image/png'));
+    const nm='ExamAbsence'+(f.grade?'-G'+(EL_G.indexOf(f.grade)+7):'')+(f.section?'-S'+f.section:'')+'.png';
+    await deliverFile(blob,nm); toast('تم حفظ الصورة في جهازك.');
+  }catch(e){ toast(msg(e),true); }
+  finally{ btn.disabled=false; btn.textContent=old; }
+};
 
 // كل المعلمين: صلاحية واحدة تُفتح أو تُغلق للجميع (setPermissionAll)
 function pmAllShow(v){ $('pmAll').classList.toggle('hidden',!v); $('pmAllBtn').setAttribute('aria-expanded',v?'true':'false');
