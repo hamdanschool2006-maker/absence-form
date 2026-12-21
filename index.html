@@ -328,6 +328,12 @@ html[data-skin="night"] .pmseg button[aria-checked="true"]{color:#1a1406}
 .me .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .me .grid .kv{margin-top:0}
 .me .grid .wide{grid-column:1/-1}
+.homehd{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.homehd .title{margin-bottom:0}
+.homehd{margin-bottom:18px}
+.outic{display:inline-flex;align-items:center;gap:6px;flex:none;background:var(--card);color:var(--maroon,#7a2630);border:1.5px solid currentColor;border-radius:999px;padding:7px 14px 7px 12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 3px 10px rgba(90,70,40,.08)}
+.outic:active{transform:scale(.96)}
+.outic.hidden{display:none}
 .me2{display:flex;gap:16px;align-items:center;background:linear-gradient(135deg,#1f5a52,#1a4f8c);color:#fff;border-radius:24px;padding:20px 18px;margin-bottom:18px;box-shadow:0 10px 24px rgba(26,79,140,.22)}
 .me2 .av{width:64px;height:64px;flex:none;border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.5);display:flex;align-items:center;justify-content:center;font-family:"Amiri",serif;font-size:32px;font-weight:700}
 .me2 .who2{flex:1;min-width:0}
@@ -593,7 +599,7 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
 
   <!-- الرئيسية -->
   <section id="homeView" class="hidden">
-    <h2 class="title">بوابة المعلم</h2>
+    <div class="homehd"><h2 class="title">بوابة المعلم</h2><button class="outic" id="logoutTop" type="button" aria-label="تسجيل الخروج" title="تسجيل الخروج"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l-5-5 5-5"/><path d="M11 12h10"/></svg><span>خروج</span></button></div>
     <div id="meWrap"></div>
     <div id="calBan" hidden></div>
     <div class="va hidden" id="vaCard">
@@ -1164,6 +1170,7 @@ document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>{
   if(!$('recordView').classList.contains('hidden') && dirtyList().length && !confirm('لديك تغييرات لم تُحفظ. هل تريد الخروج دون حفظ؟')) return;
   show('homeView');
 });
+$('logoutTop').onclick=()=>{ if(confirm('هل تريد تسجيل الخروج من بوابة المعلم؟')) $('logoutBtn').click(); };
 $('logoutBtn').onclick=()=>{ rawCall('logout',S.token,lget('absRemember')).catch(()=>{}); lset('absRemember',null); lset('absProfile',null); logoutLocal(); };
 
 /* ---- عرض صفحة معلم (لأصحاب الصلاحية) ---- */
@@ -1179,7 +1186,7 @@ function vaSync(){
   const on=!!S.token&&!!S.viewAs;
   $('vaBar').classList.toggle('hidden',!on); $('vaName').textContent=S.viewAs||'';
   $('vaCard').classList.toggle('hidden',!(S.token&&S.admin));
-  $('logoutBtn').classList.toggle('hidden',on);
+  $('logoutBtn').classList.toggle('hidden',on); $('logoutTop').classList.toggle('hidden',on);
   if(S.token&&S.admin) vaFill();
 }
 async function vaFill(){
