@@ -1050,7 +1050,8 @@ function setSession(r){
   S.examAbs=r.examAbs===true; store('absExAbs',S.examAbs?'1':null);
   S.noSys=r.noSys===true; store('absNoSys',S.noSys?'1':null);
   S.mkStats=r.mkStats===true; store('absMkStats',S.mkStats?'1':null);
-  if(!S.viewAs) lset('absProfile',JSON.stringify({name:r.name,civil:r.civil||'',canLog:r.canLog!==false,canStats:r.canStats===true,
+  S.canRecord=r.canRecord!==false; store('absRec',S.canRecord?'1':'0');
+  if(!S.viewAs) lset('absProfile',JSON.stringify({name:r.name,civil:r.civil||'',canRecord:S.canRecord,canLog:r.canLog!==false,canStats:r.canStats===true,
     classes:r.classes||[],job:S.job||'',fileNo:S.fileNo||'',admin:S.admin,notify:S.notify,marksAll:S.marksAll,permAdmin:S.permAdmin,examAbs:S.examAbs,noSys:S.noSys,mkStats:S.mkStats}));
   S.token=r.token; S.name=r.name; S.civil=r.civil||''; store('absCivil',S.civil); S.classes=r.classes; S.today=r.today; S.canLog=r.canLog!==false; S.canStats=r.canStats===true;
   store('absToken',r.token); store('absName',r.name); store('absLog',S.canLog?'1':'0'); store('absStats',S.canStats?'1':'0');
@@ -1103,6 +1104,8 @@ async function rawCall(fn,...args){
   throw new Error(lastErr);
 }
 function applyMe(me){
+  S.canRecord=me.canRecord!==false; store('absRec',S.canRecord?'1':'0'); recUI();
+  if(!S.canRecord && !document.getElementById('recordView').classList.contains('hidden')){ backToAbs(); toast('لم تعد لديك صلاحية رصد غياب الطلاب.',true); }
   S.canLog=me.canLog!==false; store('absLog',S.canLog?'1':'0');
   const t=document.getElementById('goLog'); if(t) t.classList.toggle('hidden',!S.canLog);
   if(!S.canLog && !document.getElementById('logView').classList.contains('hidden')){ backToAbs(); toast('لم تعد لديك صلاحية عرض سجل الغياب.',true); }
@@ -1151,7 +1154,7 @@ window.addEventListener('popstate',()=>{
   const now=curView();
   if(now&&now!=='homeView'&&now!=='loginView'){ try{ history.pushState({bm:1},''); NAV_GUARD=true; }catch(e){} }
 });
-function logoutLocal(){ try{ localStorage.removeItem('absMkOnlyCont'); }catch(e){} S.permAdmin=false; store('absPerm',null); S.examAbs=false; store('absExAbs',null); S.noSys=false; store('absNoSys',null); S.mkStats=false; store('absMkStats',null); MP.data={}; $('goSys').classList.remove('hidden'); PM=null; $('goPerm').classList.add('hidden'); $('goMkAp').classList.add('hidden'); AP.data={}; S.marksAll=false; store('absMkAll',null); mkCClear(); MK.list=null; MK.cur=null; $('mkList').innerHTML=''; S.notify=false; store('absNotify',null); if($('ntWrap')) $('ntWrap').innerHTML=''; S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
+function logoutLocal(){ try{ localStorage.removeItem('absMkOnlyCont'); }catch(e){} S.permAdmin=false; store('absPerm',null); S.examAbs=false; store('absExAbs',null); S.noSys=false; store('absNoSys',null); S.mkStats=false; store('absMkStats',null); S.canRecord=true; store('absRec',null); $('goRecord').classList.remove('hidden'); $('goAbs').classList.remove('hidden'); MP.data={}; $('goSys').classList.remove('hidden'); PM=null; $('goPerm').classList.add('hidden'); $('goMkAp').classList.add('hidden'); AP.data={}; S.marksAll=false; store('absMkAll',null); mkCClear(); MK.list=null; MK.cur=null; $('mkList').innerHTML=''; S.notify=false; store('absNotify',null); if($('ntWrap')) $('ntWrap').innerHTML=''; S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
 // «رجوع للخلف» في رصد الغياب: من قائمة الطلاب يعود لاختيار الصف والشعبة، ومن الاختيار يعود للرئيسية
 $('recBack').onclick=()=>{
   if($('listWrap').innerHTML.trim()){
@@ -1166,7 +1169,13 @@ $('recBack').onclick=()=>{
 // قسم رصد الغياب: إن لم يكن للمعلم إلا «رصد الغياب» يُفتح مباشرة دون قائمة وسيطة
 function absHasHub(){ return S.canLog||S.canStats||S.notify; }
 function backToAbs(){ show(absHasHub()?'absView':'homeView'); }
-$('goAbs').onclick=()=>{ if(absHasHub()) show('absView'); else show('recordView'); };
+$('goAbs').onclick=()=>{ if(absHasHub()) show('absView'); else if(S.canRecord!==false) show('recordView'); };
+// صلاحية «رصد غياب الطلاب» (canRecord من «إدارة الصلاحيات»): بدونها يختفي «رصد الغياب»، ويختفي قسم الغياب كله إن لم تكن له صلاحية أخرى فيه
+function recUI(){
+  const r=S.canRecord!==false;
+  $('goRecord').classList.toggle('hidden',!r);
+  $('goAbs').classList.toggle('hidden',!r&&!absHasHub());
+}
 document.querySelectorAll('[data-abs]').forEach(b=>b.onclick=()=>backToAbs());
 document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>{
   if(!$('recordView').classList.contains('hidden') && dirtyList().length && !confirm('لديك تغييرات لم تُحفظ. هل تريد الخروج دون حفظ؟')) return;
@@ -1224,7 +1233,7 @@ function fillGrades(){
 }
 function startApp(){
   show('homeView');
-  renderMe(); loadMe(); vaSync();
+  renderMe(); loadMe(); vaSync(); recUI();
   $('goLog').classList.toggle('hidden',!S.canLog);
   $('goStats').classList.toggle('hidden',!S.canStats);
   $('goNotify').classList.toggle('hidden',!S.notify);
@@ -1253,7 +1262,7 @@ function prefetch(){
     try{ if(mkAllowed()&&!S.viewAs) mkPrefetch(); }catch(e){}
   },4000);
 }
-$('goRecord').onclick=()=>show('recordView');
+$('goRecord').onclick=()=>{ if(S.canRecord!==false) show('recordView'); };
 
 /* ---- إشعارات الغياب (واتساب — إرسال يدوي من رقم المدرسة) ----
  يجمع الخادم كل غياب رُصد في التاريخ المختار (طالب واحد لكل سطر) مع رقم ولي أمره.
@@ -1276,7 +1285,7 @@ document.querySelectorAll('#notifyView .nchip').forEach(b=>b.onclick=()=>{
 $('goNotify').onclick=()=>{ if(!S.notify) return; ntInit(); show('notifyView'); };
 /* إدارة الصلاحيات: getPermissions / setPermission في الخادم (لصاحب الرقم في PERM_OWNERS فقط) */
 var PM=null, PM_SEL='', PM_DRAFT={}, PM_ALLV=null;
-const PM_T={canLog:'سجل غياب الطلاب',canStats:'سجل دخول البوابة',admin:'عرض صفحة معلم',moveMarks:'النقل للبوابة التعليمية',notify:'رسائل واتساب للطلاب',examAbs:'رصد غياب الامتحانات',mkStats:'متابعة رصد الدرجات'};   // أسماء الصلاحيات المعروضة (تتقدّم على أسماء الخادم)                 // عمود «المشرفين» في الورقة
+const PM_T={canRecord:'رصد غياب الطلاب',canLog:'سجل غياب الطلاب',canStats:'سجل دخول البوابة',admin:'عرض صفحة معلم',moveMarks:'النقل للبوابة التعليمية',notify:'رسائل واتساب للطلاب',examAbs:'رصد غياب الامتحانات',mkStats:'متابعة رصد الدرجات'};   // أسماء الصلاحيات المعروضة (تتقدّم على أسماء الخادم)                 // عمود «المشرفين» في الورقة
 const pmT=x=>PM_T[x.k]||x.t;
 const PM_D={moveMarks:'نقل غياب الطلاب، واستبانات الطلاب وأولياء الأمور، والدرجات إلى البوابة التعليمية'};   // الوصف يظهر فورًا قبل نشر الخادم
 const pmD=x=>PM_D[x.k]||x.d;
@@ -2588,7 +2597,7 @@ function dayRows(items,day,line,withAbs){
     if(!list.length) h+='<div class="pr free'+(p===np.cur?' now':'')+'">'+tm+'<div class="pb"><b>فراغ'+tag+'</b></div></div>';
     else list.forEach(x=>{
       const L=line(x);
-      const btn=(withAbs&&isToday&&L.abs)?'<button class="ab" data-g="'+esc(L.abs[0])+'" data-s="'+esc(L.abs[1])+'">رصد الغياب</button>':'';
+      const btn=(withAbs&&isToday&&L.abs&&S.canRecord!==false)?'<button class="ab" data-g="'+esc(L.abs[0])+'" data-s="'+esc(L.abs[1])+'">رصد الغياب</button>':'';
       h+='<div class="pr'+(p===np.cur?' now':'')+'">'+tm+'<div class="pb"><b>'+esc(L.t)+tag+'</b><span>'+esc(L.s)+'</span></div>'+btn+'</div>';
     });
     if(p===4) h+='<div class="brk">الفسحة ٩:٤٥ – ١٠:٠٥</div>';
@@ -2625,6 +2634,7 @@ function renderMyTT(){
 }
 // زر «رصد الغياب» في حصص اليوم: يفتح رصد الغياب للصف والشعبة بتاريخ اليوم مباشرة
 function openAbsFor(g,sec){
+  if(S.canRecord===false){ toast('ليست لديك صلاحية رصد غياب الطلاب.',true); return; }
   const c=(S.classes||[]).find(x=>x.grade===g);
   if(!c||c.sections.map(String).indexOf(String(sec))<0){ toast('هذه الشعبة غير موجودة في قوائم الطلاب.',true); return; }
   if(dirtyList().length && !confirm('لديك تغييرات لم تُحفظ في رصد الغياب. هل تريد تجاهلها؟')) return;
@@ -3401,7 +3411,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){ window.addEventL
   else if(ios) $('osAnd').classList.add('hidden');
   else if(and) $('osIos').classList.add('hidden');
 
-  let t=null; try{ t=sessionStorage.getItem('absToken'); S.name=sessionStorage.getItem('absName')||''; S.civil=sessionStorage.getItem('absCivil')||''; S.canLog=sessionStorage.getItem('absLog')!=='0'; S.canStats=sessionStorage.getItem('absStats')==='1'; S.admin=sessionStorage.getItem('absAdmin')==='1'; S.viewAs=sessionStorage.getItem('absViewAs')||''; S.notify=sessionStorage.getItem('absNotify')==='1'; S.marksAll=sessionStorage.getItem('absMkAll')==='1'; S.permAdmin=sessionStorage.getItem('absPerm')==='1'; S.examAbs=sessionStorage.getItem('absExAbs')==='1'; S.noSys=sessionStorage.getItem('absNoSys')==='1'; S.mkStats=sessionStorage.getItem('absMkStats')==='1'; }catch(e){}
+  let t=null; try{ t=sessionStorage.getItem('absToken'); S.name=sessionStorage.getItem('absName')||''; S.civil=sessionStorage.getItem('absCivil')||''; S.canLog=sessionStorage.getItem('absLog')!=='0'; S.canRecord=sessionStorage.getItem('absRec')!=='0'; S.canStats=sessionStorage.getItem('absStats')==='1'; S.admin=sessionStorage.getItem('absAdmin')==='1'; S.viewAs=sessionStorage.getItem('absViewAs')||''; S.notify=sessionStorage.getItem('absNotify')==='1'; S.marksAll=sessionStorage.getItem('absMkAll')==='1'; S.permAdmin=sessionStorage.getItem('absPerm')==='1'; S.examAbs=sessionStorage.getItem('absExAbs')==='1'; S.noSys=sessionStorage.getItem('absNoSys')==='1'; S.mkStats=sessionStorage.getItem('absMkStats')==='1'; }catch(e){}
   let prof=null; try{ prof=JSON.parse(lget('absProfile')||'null'); }catch(e){ prof=null; }
   const remembered=!!lget('absRemember');
   const muscatToday=()=>new Date(Date.now()+240*60000).toISOString().slice(0,10);
@@ -3409,13 +3419,13 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){ window.addEventL
   const instant=()=>{
     if(!prof) return false;
     S.name=S.name||prof.name; S.civil=S.civil||prof.civil; S.job=prof.job; S.fileNo=prof.fileNo;
-    if(!t){ S.canLog=prof.canLog; S.canStats=prof.canStats; S.admin=prof.admin===true; S.notify=prof.notify===true; S.marksAll=prof.marksAll===true; S.permAdmin=prof.permAdmin===true; S.examAbs=prof.examAbs===true; S.noSys=prof.noSys===true; S.mkStats=prof.mkStats===true; }
+    if(!t){ S.canRecord=prof.canRecord!==false; S.canLog=prof.canLog; S.canStats=prof.canStats; S.admin=prof.admin===true; S.notify=prof.notify===true; S.marksAll=prof.marksAll===true; S.permAdmin=prof.permAdmin===true; S.examAbs=prof.examAbs===true; S.noSys=prof.noSys===true; S.mkStats=prof.mkStats===true; }
     S.classes=prof.classes||[]; S.today=muscatToday();
     startApp(); return true;
   };
   const afterRestore=()=>{ S.restoring=false; fillGrades(); fillLogGrades(); renderMe(); if(!SYS) loadMe();
     $('goLog').classList.toggle('hidden',!S.canLog); $('goStats').classList.toggle('hidden',!S.canStats); $('goNotify').classList.toggle('hidden',!S.notify); $('goPerm').classList.toggle('hidden',!S.permAdmin); $('goMkAp').classList.toggle('hidden',!(S.mkStats&&!S.viewAs)); $('goSys').classList.toggle('hidden',!!S.noSys);
-    vaSync(); };   // خانة «عرض صفحة معلم» تظهر بعد التحقق من الصلاحية من الخادم
+    recUI(); vaSync(); };   // خانة «عرض صفحة معلم» تظهر بعد التحقق من الصلاحية من الخادم
   const backToLogin=(m)=>{ S.restoring=false; READY=null; logoutLocal(); if(m) $('loginErr').textContent=m; };
 
   // بعد انتهاء الاستعادة بأي نتيجة (نجاح أو انقطاع): تُستكمل بيانات المعلم إن لم تصل
