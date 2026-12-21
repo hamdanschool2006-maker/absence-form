@@ -2228,10 +2228,10 @@ async function apImage(ex){
   const t=$('apT').value, btn=$('apImg'+(ex==='cont'?'C':'F'));
   btn.disabled=true; const old=btn.textContent; btn.textContent='جارٍ التجهيز…';
   try{
-    if(!AP.data[t]) AP.data[t]=(await call('getMarksApproval',S.token,t)).rows||[];
+    if(!AP.data[t]) AP.data[t]=apNorm(await call('getMarksApproval',S.token,t));
     if(!MP.data[t]) MP.data[t]=(await call('getMarksPending',S.token,t)).rows||[];
-    const pend=MP.data[t], appr=AP.data[t], xi=ex==='cont'?4:5;
-    const moved={}; appr.forEach(r=>{ if(r[0]===ex) moved[r[1]+'|'+r[2]+'|'+r[3]]=r[6]?2:1; });
+    const pend=MP.data[t], appr=AP.data[t].rows, xi=ex==='cont'?4:5;
+    const moved={}; appr.forEach(r=>{ if(r[0]===ex) moved[r[1]+'|'+r[2]+'|'+r[3]]=r[4]?2:1; });
     const cell={}, secs={}, subs={};
     pend.forEach(r=>{ const k=r[0]+'|'+r[1]; secs[k]=[r[0],r[1]]; if(r[xi]<0) return; subs[r[2]]=1;
       const m=moved[r[0]+'|'+r[1]+'|'+r[2]]; cell[k+'|'+r[2]]=m===2?'M':(m===1||r[xi]===1)?'S':'N'; });
@@ -2308,20 +2308,29 @@ async function apImage(ex){
 $('apImgC').onclick=()=>apImage('cont');
 $('apImgF').onclick=()=>apImage('final');
 $('apRe').onclick=()=>{ delete AP.data[$('apT').value]; apLoad(); };
+/* الرد الجديد من الخادم (v:2): السطر [الاختبار، الصف، الشعبة، المادة، نُقلت] وtc عدد المعلمين لكل اختبار؛
+ والرد القديم (قبل نشر الخادم الجديد) يُحوَّل إلى الصيغة نفسها. */
+function apNorm(r){
+  if(r&&r.v===2) return {rows:r.rows||[],tc:r.tc||{}};
+  const rows=(r&&r.rows)||[], T={'':new Set(),cont:new Set(),final:new Set()};
+  rows.forEach(x=>{ if(x[4]){ T[''].add(x[4]); if(T[x[0]]) T[x[0]].add(x[4]); } });
+  return {rows:rows.map(x=>[x[0],x[1],x[2],x[3],x[6]?1:0]),tc:{'':T[''].size,cont:T.cont.size,final:T.final.size}};
+}
 async function apLoad(){
   const t=$('apT').value, seq=++AP.seq;
+  if(!AP.data[t]){ const c=mkCGet('AP|'+t); if(c) AP.data[t]=c; }   // آخر إحصائية في هذه الجلسة تظهر فورًا ثم تُحدَّث
   if(AP.data[t]) apRender(); else { $('apWrap').innerHTML='<div class="empty">جارٍ التحميل…</div>'; $('apRe').classList.add('hidden'); }
-  try{ const r=await call('getMarksApproval',S.token,t); if(seq!==AP.seq) return; AP.data[t]=r.rows||[]; apRender(); }
+  try{ const r=apNorm(await call('getMarksApproval',S.token,t)); if(seq!==AP.seq) return; AP.data[t]=r; mkCPut('AP|'+t,r); apRender(); }
   catch(e){ if(seq!==AP.seq||AP.data[t]) return; $('apWrap').innerHTML='<div class="empty">'+esc(msg(e))+'<br><button class="ib" id="apRetry" style="margin-top:10px">إعادة المحاولة</button></div>'; $('apRetry').onclick=apLoad; handleErr(e); }
 }
 function apRender(){
-  const all=AP.data[$('apT').value]; if(!all) return;
-  const x=$('apX').value, rows=all.filter(r=>!x||r[0]===x);
+  const D=AP.data[$('apT').value]; if(!D) return;
+  const x=$('apX').value, rows=D.rows.filter(r=>!x||r[0]===x);
   $('apRe').classList.remove('hidden');
   $('apImg').classList.remove('hidden');
   if(!rows.length){ $('apWrap').innerHTML='<div class="empty">لم يرصد أحد درجات '+(x==='cont'?'التقويم المستمر':x==='final'?'امتحان نهاية الفصل':'')+' في هذا الفصل بعد.</div>'; return; }
   // بطلب المستخدم ٢١/١٢: الإحصائية الرقمية فقط (دون جدول المعلمين والتفاصيل) لتظهر بسرعة
-  const nT=new Set(rows.map(r=>r[4])).size, nM=rows.filter(r=>r[6]).length;
+  const nT=D.tc[x]||0, nM=rows.filter(r=>r[4]).length;
   const box=(n,t,z)=>'<div><b'+(z?' class="z"':'')+'>'+ar(n)+'</b><span>'+t+'</span></div>';
   let h='<div class="mpstats" style="grid-template-columns:repeat(4,1fr)">'+box(nT,'معلمون رصدوا')+box(rows.length,'شعبة ومادة')+box(nM,'نُقلت',1)+box(rows.length-nM,'لم تُنقل')+'</div>';
   $('apWrap').innerHTML=h;
