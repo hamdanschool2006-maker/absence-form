@@ -1,7 +1,9 @@
 // ==UserScript==
 // @name         فحص الرصد (الدرجات والعبارات الوصفية) — الاعتماد الداخلي
 // @namespace    hamdan-school
-// @version      2.2
+// @version      2.3
+// @updateURL    https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
+// @downloadURL  https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @description  يفحص المواد في صفحة الاعتماد الداخلي لصف واحد أو لكل الصفوف، يعتمد المكتمل، ويعدّ الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية لكل شعبة (التقويم المستمر، امتحان نهاية الفصل، العبارات الوصفية)
 // @match        https://moe.gov.om/SMS/ExamsUI/examsadministration/SchoolInternalApproval.aspx*
 // @match        http://re.moe.gov.om/ReportEngine/*
@@ -277,10 +279,24 @@
     var out = []; for (var i = 1; i <= max; i++) out.push(String(i));
     return out;
   }
+  // ترتيب المواد كما في تقرير «متابعة رصد الدرجات» في بوابة المعلم (AP_SO)، بأسماء الوزارة البديلة
+  var SUBJ_ORDER = [['التربيه الاسلاميه'], ['اللغه العربيه'], ['اللغه الانجليزيه'], ['الرياضيات'], ['العلوم'], ['الاحياء'], ['الفيزياء'], ['الكيمياء'],
+    ['الدراسات الاجتماعيه'], ['الرياضه المدرسيه', 'التربيه البدنيه'], ['الفنون التشكيليه', 'الفنون البصريه'], ['المهارات الموسيقيه', 'الفنون الموسيقيه'],
+    ['تقنيه المعلومات'], ['المهارات الحياتيه']];
+  function subjRank(name) {
+    var n = norm(name);
+    for (var i = 0; i < SUBJ_ORDER.length; i++) for (var j = 0; j < SUBJ_ORDER[i].length; j++) if (n.indexOf(SUBJ_ORDER[i][j]) > -1) return i;
+    return 99;
+  }
+  function sortSubj(cols) {
+    return cols.map(function (c, i) { return { c: c, i: i, r: subjRank(c) }; })
+      .sort(function (a, b) { return a.r - b.r || a.i - b.i; }).map(function (x) { return x.c; });
+  }
   // one table: rows = classes (سابع 1 … عاشر 15), columns = subjects
   function pivot(entries) {
     var cols = [], seen = {};
     entries.forEach(function (e) { e.subjects.forEach(function (s) { if (!seen[s.name]) { seen[s.name] = 1; cols.push(s.name); } }); });
+    cols = sortSubj(cols);
     var rows = [], tot = cols.map(function () { return 0; }), anyMiss = false, problems = [];
     entries.forEach(function (e) {
       var by = {}; e.subjects.forEach(function (s) { by[s.name] = s; });
