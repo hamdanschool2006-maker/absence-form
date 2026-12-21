@@ -606,10 +606,6 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>
         <b>إدارة الصلاحيات</b><small>صلاحيات السجلات وعرض صفحة معلم والنقل التلقائي والإشعارات</small>
       </button>
-      <button class="tile hidden" id="goMkAp">
-        <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></span>
-        <b>اعتماد الدرجات</b><small>من رصد درجات التقويم والامتحان، وما نُقل منها إلى البوابة التعليمية</small>
-      </button>
       <button class="tile" id="goSys">
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><circle cx="17.5" cy="17.5" r="3.2"/><path d="M19.8 19.8L22 22"/></svg></span>
         <b>الأنظمة</b><small>البوابة التعليمية، نور، البريد، مورد، إجادة، منظرة</small>
@@ -742,9 +738,9 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
     <button class="back" id="mpBack">› رجوع للخلف</button>
   </section>
 
-  <!-- اعتماد الدرجات (صاحب الصلاحيات فقط): من رصد وما نُقل، لكل معلم ومادة واختبار -->
+  <!-- متابعة رصد الدرجات (قسم الامتحانات، صلاحية mkStats من «إدارة الصلاحيات»): من رصد وما نُقل، لكل معلم ومادة واختبار -->
   <section id="mkApView" class="hidden">
-    <h2 class="title">اعتماد الدرجات</h2>
+    <h2 class="title">متابعة رصد الدرجات</h2>
     <div class="two">
       <div class="field"><label for="apT">الفصل الدراسي</label><select class="ctl" id="apT"><option value="1">الفصل الأول</option><option value="2">الفصل الثاني</option></select></div>
       <div class="field"><label for="apX">الاختبار</label><select class="ctl" id="apX"><option value="">التقويم والامتحان</option><option value="cont">التقويم المستمر</option><option value="final">امتحان نهاية الفصل</option></select></div>
@@ -752,7 +748,7 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
     <div id="apWrap" style="margin-top:14px"><div class="empty">جارٍ التحميل…</div></div>
     <div class="two hidden" id="apImg" style="margin-top:10px"><button class="btn" id="apImgC" type="button">صورة التقويم المستمر</button><button class="btn" id="apImgF" type="button">صورة امتحان نهاية الفصل</button></div>
     <button class="btn hidden" id="apRe" type="button" style="margin-top:10px;width:100%">تحديث</button>
-    <button class="back" data-home>› رجوع للخلف</button>
+    <button class="back" id="apBack">› رجوع للخلف</button>
   </section>
 
   <!-- رصد درجات شعبة -->
@@ -778,6 +774,7 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
     <h2 class="title">الامتحانات</h2>
     <button class="svc" id="goExTT" type="button"><span class="n">١</span><b>جدول الامتحانات<small>امتحانات نهاية الفصل بالأيام والأوقات لكل صف</small></b></button>
     <button class="svc" id="goExLog" type="button"><span class="n">٢</span><b>سجل الغياب عن الامتحانات<small>الطلاب الغائبون في كل امتحان مع الملاحظات</small></b></button>
+    <button class="svc hidden" id="goMkAp" type="button"><span class="n">٣</span><b>متابعة رصد الدرجات<small>من رصد درجات التقويم والامتحان، وما نُقل منها إلى البوابة التعليمية</small></b></button>
     <button class="back" data-home>› رجوع للخلف</button>
   </section>
   <section id="examTTView" class="hidden">
@@ -1222,7 +1219,7 @@ function startApp(){
   $('goStats').classList.toggle('hidden',!S.canStats);
   $('goNotify').classList.toggle('hidden',!S.notify);
   $('goPerm').classList.toggle('hidden',!S.permAdmin);
-  $('goMkAp').classList.toggle('hidden',!S.permAdmin);
+  $('goMkAp').classList.toggle('hidden',!(S.mkStats&&!S.viewAs));
   $('goSys').classList.toggle('hidden',!!S.noSys);
   const sd=$('stDate'); sd.max=S.today; if(!sd.value) sd.value=S.today; stShowDay();
   fillGrades();
@@ -2220,7 +2217,8 @@ const AP_G=['السابع','الثامن','التاسع','العاشر'];
 const apN=n=>n===1?'شعبة واحدة':n===2?'شعبتان':ar(n)+(n<=10?' شعب':' شعبة');
 const apD=d=>{ const m=/^(\d{4})-(\d{2})-(\d{2})\s*(\d{2}:\d{2})?/.exec(d||''); return m?'يوم '+ar((+m[3])+'/'+(+m[2]))+(m[4]?' الساعة '+ar(m[4]):''):esc(d); };
 const apGN=g=>{ const i=AP_G.indexOf(g); return i<0?g:String(i+7); };
-$('goMkAp').onclick=()=>{ if(!S.permAdmin) return; if(!$('apT').dataset.set){ $('apT').value=mkDefTerm(); $('apT').dataset.set='1'; } show('mkApView'); apLoad(); };
+$('apBack').onclick=()=>show('examView');
+$('goMkAp').onclick=()=>{ if(!S.mkStats||S.viewAs) return; if(!$('apT').dataset.set){ $('apT').value=mkDefTerm(); $('apT').dataset.set='1'; } show('mkApView'); apLoad(); };
 $('apT').onchange=()=>apLoad();
 $('apX').onchange=()=>apRender();
 /* حفظ الإحصائية صورة PNG (دون أسماء المعلمين): لكل اختبار ثم كل صف، جدول بالمواد والشعب المرصودة وعددها وما نُقل */
@@ -3397,7 +3395,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){ window.addEventL
     startApp(); return true;
   };
   const afterRestore=()=>{ S.restoring=false; fillGrades(); fillLogGrades(); renderMe(); if(!SYS) loadMe();
-    $('goLog').classList.toggle('hidden',!S.canLog); $('goStats').classList.toggle('hidden',!S.canStats); $('goNotify').classList.toggle('hidden',!S.notify); $('goPerm').classList.toggle('hidden',!S.permAdmin); $('goMkAp').classList.toggle('hidden',!S.permAdmin); $('goSys').classList.toggle('hidden',!!S.noSys);
+    $('goLog').classList.toggle('hidden',!S.canLog); $('goStats').classList.toggle('hidden',!S.canStats); $('goNotify').classList.toggle('hidden',!S.notify); $('goPerm').classList.toggle('hidden',!S.permAdmin); $('goMkAp').classList.toggle('hidden',!(S.mkStats&&!S.viewAs)); $('goSys').classList.toggle('hidden',!!S.noSys);
     vaSync(); };   // خانة «عرض صفحة معلم» تظهر بعد التحقق من الصلاحية من الخادم
   const backToLogin=(m)=>{ S.restoring=false; READY=null; logoutLocal(); if(m) $('loginErr').textContent=m; };
 
