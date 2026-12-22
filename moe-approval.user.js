@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         فحص الرصد (الدرجات والعبارات الوصفية) — الاعتماد الداخلي
 // @namespace    hamdan-school
-// @version      2.7
+// @version      2.8
 // @updateURL    https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @downloadURL  https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @description  يفحص المواد في صفحة الاعتماد الداخلي لصف واحد أو لكل الصفوف، يعتمد المكتمل، ويعدّ الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية لكل شعبة (التقويم المستمر، امتحان نهاية الفصل، العبارات الوصفية)
@@ -234,6 +234,7 @@
       // طلبة لديهم قرار تخفيض درجات: تُفتح شاشة «الطلبة المخفضون» ويُضغط «حفظ» ثم يُعاد الاعتماد
       var res = await reduce(s);
       if (res === 'reload') { var er = new Error('reload'); er.reload = true; throw er; }
+      if (res === 'saved') { s.status = 'done'; return; }
       if (res === true) return check(s);
       s.status = 'manual'; s.msgs.push('تفاصيل التخفيض — تعذّر الحفظ تلقائيًا، اعتمدها يدويًا'); return;
     }
@@ -341,11 +342,22 @@
     var r = rload() || { tries: {} };
     r.step = 'saved'; rsave(r);
     docs().forEach(function (d) { try { var w = d.defaultView; w.confirm = function () { return true; }; w.alert = function (m) { DIAG.push({ alert: String(m).slice(0, 200) }); }; } catch (e) {} });
+    var oldDoc = b.ownerDocument, frame = null;
+    [].forEach.call(document.querySelectorAll('iframe,frame'), function (f) { try { if (f.contentDocument === oldDoc) frame = f; } catch (e) {} });
     rlSave();
     b.click();
-    await okDlg();
-    for (var i = 0; i < 20 && !leaving; i++) { if (!vis(b)) break; await sleep(500); }
+    // انتظر حتى يكتمل الحفظ فعلًا (يُعاد تحميل الإطار أو تُغلق النافذة)، حتى ٩٠ ثانية؛ إغلاقها قبل ذلك يلغي الحفظ
+    var saved = false;
+    for (var i = 0; i < 180 && !leaving; i++) {
+      await sleep(500);
+      if (frame) {
+        if (!frame.isConnected || !vis(frame)) { saved = true; break; }
+        var cd = null; try { cd = frame.contentDocument; } catch (e) {}
+        if (cd && cd !== oldDoc && cd.readyState === 'complete' && cd.body) { saved = true; break; }
+      } else if (!vis(b)) { saved = true; break; }
+    }
     if (leaving) return 'reload';
+    try { DIAG.push({ afterSave: saved, frame: frame && frame.isConnected && frame.contentDocument && frame.contentDocument.body ? T(frame.contentDocument.body).slice(0, 300) : '' }); } catch (e) {}
     await sleep(1500);
     await okDlg();
     // أغلق نافذة التفاصيل إن بقيت مفتوحة ثم يُعاد فحص المادة
@@ -353,7 +365,8 @@
     await sleep(800);
     rlUndo();
     r = rload() || r; r.step = null; rsave(r);
-    return true;
+    // ظهور شاشة التخفيض يعني أن كل طلبة الشعب رُصدوا، والحفظ فيها يعتمد المادة تلقائيًا (بإفادة المستخدم)
+    return saved ? 'saved' : true;
   }
   async function reduce(s) {
     var a = [].slice.call(document.querySelectorAll('a[SbjGrdTrmExmID]')).filter(function (x) { return s.arg && (x.getAttribute('onclick') || '').indexOf(s.arg) > -1; })[0];
