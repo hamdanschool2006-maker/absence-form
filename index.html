@@ -480,6 +480,9 @@ html[data-skin="night"] .pmseg button[aria-checked="true"]{color:#1a1406}
 .va label{display:block;font-weight:700;margin-bottom:8px}
 .va small{display:block;color:var(--muted);font-size:13px;margin-top:6px}
 @media (max-width:380px){ .school{font-size:25px} h2.title{font-size:24px} .pp{gap:4px} .pp button{font-size:15px;border-radius:10px} }
+  /* طلب كلمة المرور عبر واتساب (أسفل خانة الرقم المدني في الدخول) */
+  .pwreq{ display:inline-flex; align-items:center; gap:6px; margin:-4px 0 12px; padding:6px 12px; border-radius:999px; background:#e8f7ee; color:#128c4a; font-size:13px; font-weight:700; text-decoration:none; border:1px solid #bfe8cf; }
+  .pwreq:hover{ background:#d6f1e1; }
 </style>
 <style id="portalSkins">
 /* ===== مظاهر البوابة (الثيمات) — يختارها المستخدم من زر 🎨 وتُحفظ في جهازه (localStorage.portalSkin) ===== */
@@ -590,6 +593,7 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
     <div class="who">سجّل دخولك بالرقم المدني وكلمة المرور.</div>
     <div class="card">
       <div class="field"><label for="civil">الرقم المدني</label><input class="ctl" id="civil" inputmode="numeric" autocomplete="username"></div>
+      <a class="pwreq" id="pwReq" href="https://wa.me/96896455323" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.6.3-.2.2-.8.8-.8 2s.8 2.3 1 2.5c.1.2 1.6 2.5 4 3.5 1.5.6 2 .7 2.8.6.4-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.4-.2z"/></svg>طلب كلمة المرور</a>
       <div class="field"><label for="pass">كلمة المرور</label><input class="ctl" id="pass" type="password" autocomplete="current-password"></div>
       <label class="remember"><input type="checkbox" id="remember" checked><span class="box2"></span>تذكرني على هذا الجهاز</label>
       <div class="err" id="loginErr"></div>
@@ -1120,6 +1124,9 @@ function handleErr(e){ const m=msg(e); toast(m,true); if(m.indexOf('انتهت �
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 /* ---- الدخول ---- */
+// طلب كلمة المرور عبر واتساب: رسالة جاهزة فيها الرقم المدني المكتوب
+$('pwReq').onclick=e=>{ const c=($('civil').value||'').replace(/\D/g,''); e.preventDefault();
+  window.open('https://wa.me/96896455323?text='+encodeURIComponent('السلام عليكم، أرجو تزويدي بكلمة المرور لبوابة المعلم.'+(c?'\nالرقم المدني: '+c:'')),'_blank'); };
 async function doLogin(){
   $('loginErr').textContent=''; const b=$('loginBtn'); b.disabled=true; b.textContent='جارٍ التحقق…';
   try{
