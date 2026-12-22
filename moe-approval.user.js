@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         فحص الرصد (الدرجات والعبارات الوصفية) — الاعتماد الداخلي
 // @namespace    hamdan-school
-// @version      2.8
+// @version      2.9
 // @updateURL    https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @downloadURL  https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @description  يفحص المواد في صفحة الاعتماد الداخلي لصف واحد أو لكل الصفوف، يعتمد المكتمل، ويعدّ الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية لكل شعبة (التقويم المستمر، امتحان نهاية الفصل، العبارات الوصفية)
@@ -842,12 +842,32 @@
       y += 6; text('تحتاج متابعة:', W - PAD, y, AMBER, 'bold 15px Tahoma, Arial', 'right'); y += 24;
       p.problems.forEach(function (t) { text(t, W - PAD, y, AMBER, '14px Tahoma, Arial', 'right'); y += 24; });
     }
-    cv.toBlob(function (b) {
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(b);
-      a.download = 'إحصائية الرصد - ' + sel('الاختبار') + ' - ' + (grades.length === 1 ? grades[0] : 'جميع الصفوف') + '.png';
-      document.body.appendChild(a); a.click(); a.remove();
-    }, 'image/png');
+    var pgs = to916(cv, '#ffffff'), base = 'إحصائية الرصد - ' + sel('الاختبار') + ' - ' + (grades.length === 1 ? grades[0] : 'جميع الصفوف');
+    pgs.forEach(function (pg, i) {
+      setTimeout(function () {
+        pg.toBlob(function (b) {
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(b);
+          a.download = base + (pgs.length > 1 ? ' (' + (i + 1) + ')' : '') + '.png';
+          document.body.appendChild(a); a.click(); a.remove();
+        }, 'image/png');
+      }, i * 700);
+    });
+  }
+  /* كل التقارير الصورية بمقاس عمودي 9:16: المحتوى من الأعلى على خلفية التقرير، والتقرير الطويل يُقسَّم على عدة صور
+     عند سطر فارغ (بين الصفوف) حتى لا يُقطع سطر نصفين */
+  function to916(src,bg){
+    var W=src.width, Ht=Math.round(W*16/9), H=src.height, out=[], ctx=src.getContext('2d'), pad=Math.round(W*0.03);
+    function flat(y){ var d=ctx.getImageData(0,y,W,1).data;
+    for(var i=0;i<d.length;i+=4){ if(d[i]+d[i+1]+d[i+2]<540) return false; } return true; }
+    var y=0;
+    while(y<H){
+      var top=out.length?pad:0, room=Ht-top, end=Math.min(H,y+room);
+      if(end<H){ var run=0, best=0, at=0; for(var k=end;k>y+room*0.6;k--){ if(flat(k)){ run++; if(run>best){ best=run; at=k; } } else run=0; } if(best>=6) end=at+Math.floor(best/2); }
+      var c=document.createElement('canvas'); c.width=W; c.height=Ht; var x=c.getContext('2d');
+      x.fillStyle=bg; x.fillRect(0,0,W,Ht); x.drawImage(src,0,y,W,end-y,0,top,W,end-y); out.push(c); y=end;
+    }
+    return out;
   }
 
   // ---------- floating button + resume after reloads ----------
