@@ -616,7 +616,7 @@ html[data-skin="night"] .modal button{ background:var(--gold) !important; color:
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>
         <b>إدارة الصلاحيات</b><small>صلاحيات السجلات وعرض صفحة معلم والنقل التلقائي والإشعارات</small>
       </button>
-      <button class="tile hidden" id="goSys" style="display:none">
+      <button class="tile" id="goSys">
         <span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><circle cx="17.5" cy="17.5" r="3.2"/><path d="M19.8 19.8L22 22"/></svg></span>
         <b>الأنظمة</b><small>البوابة التعليمية، نور، البريد، مورد، إجادة، منظرة</small>
       </button>
@@ -1172,7 +1172,7 @@ window.addEventListener('popstate',()=>{
   const now=curView();
   if(now&&now!=='homeView'&&now!=='loginView'){ try{ history.pushState({bm:1},''); NAV_GUARD=true; }catch(e){} }
 });
-function logoutLocal(){ try{ localStorage.removeItem('absMkOnlyCont'); }catch(e){} S.permAdmin=false; store('absPerm',null); S.examAbs=false; store('absExAbs',null); S.noSys=false; store('absNoSys',null); S.mkStats=false; store('absMkStats',null); S.canRecord=true; store('absRec',null); $('goRecord').classList.remove('hidden'); $('goAbs').classList.remove('hidden'); MP.data={}; $('goSys').classList.add('hidden'); PM=null; $('goPerm').classList.add('hidden'); $('goMkAp').classList.add('hidden'); AP.data={}; S.marksAll=false; store('absMkAll',null); mkCClear(); MK.list=null; MK.cur=null; $('mkList').innerHTML=''; S.notify=false; store('absNotify',null); if($('ntWrap')) $('ntWrap').innerHTML=''; S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
+function logoutLocal(){ try{ localStorage.removeItem('absMkOnlyCont'); }catch(e){} S.permAdmin=false; store('absPerm',null); S.examAbs=false; store('absExAbs',null); S.noSys=false; store('absNoSys',null); S.mkStats=false; store('absMkStats',null); S.canRecord=true; store('absRec',null); $('goRecord').classList.remove('hidden'); $('goAbs').classList.remove('hidden'); MP.data={}; $('goSys').classList.remove('hidden'); PM=null; $('goPerm').classList.add('hidden'); $('goMkAp').classList.add('hidden'); AP.data={}; S.marksAll=false; store('absMkAll',null); mkCClear(); MK.list=null; MK.cur=null; $('mkList').innerHTML=''; S.notify=false; store('absNotify',null); if($('ntWrap')) $('ntWrap').innerHTML=''; S.admin=false; S.viewAs=''; VA_LIST=null; store('absAdmin',null); store('absViewAs',null); vaSync(); lset('absTT',null); lset('absRoster',null); TT=null; ROSTER=null; ROSTER_FRESH=false; PH={}; RPC={}; store('absToken',null); S.token=null; SYS=null; show('loginView'); $('pass').value=''; $('listWrap').innerHTML=''; $('logWrap').innerHTML=''; }
 // «رجوع للخلف» في رصد الغياب: من قائمة الطلاب يعود لاختيار الصف والشعبة، ومن الاختيار يعود للرئيسية
 $('recBack').onclick=()=>{
   if($('listWrap').innerHTML.trim()){
@@ -1257,7 +1257,7 @@ function startApp(){
   $('goNotify').classList.toggle('hidden',!S.notify);
   $('goPerm').classList.toggle('hidden',!S.permAdmin);
   $('goMkAp').classList.toggle('hidden',!(S.mkStats&&!S.viewAs));
-  $('goSys').classList.add('hidden');
+  $('goSys').classList.toggle('hidden',!!S.noSys);
   const sd=$('stDate'); sd.max=S.today; if(!sd.value) sd.value=S.today; stShowDay();
   fillGrades();
   const d=$('date'); d.max=S.today; if(!d.value) d.value=S.today; showDay();
@@ -1738,9 +1738,7 @@ function openCal(){ show('calView'); if(window.HSCal) HSCal.render($('calWrap'),
 function calBanner(){ if(window.HSCal) HSCal.banner($('calBan'),{aud:'teacher',onOpen:openCal}); }
 $('goCal').onclick=openCal;
 $('calBack').onclick=()=>show('eduView');
-// قسم «الأنظمة» أُزيل في ٢٢/١٢/٢٠٢٦ بطلب المستخدم: البلاطة مخفية دائمًا ولا تفتح الصفحة
 $('goSys').onclick=async()=>{
-  return;
   show('sysView');
   if(SYS){
     renderSys();
@@ -3444,7 +3442,7 @@ if(false){ window.addEventListener('load',()=>{ navigator.serviceWorker.register
     startApp(); return true;
   };
   const afterRestore=()=>{ S.restoring=false; fillGrades(); fillLogGrades(); renderMe(); if(!SYS) loadMe();
-    $('goLog').classList.toggle('hidden',!S.canLog); $('goStats').classList.toggle('hidden',!S.canStats); $('goNotify').classList.toggle('hidden',!S.notify); $('goPerm').classList.toggle('hidden',!S.permAdmin); $('goMkAp').classList.toggle('hidden',!(S.mkStats&&!S.viewAs)); $('goSys').classList.add('hidden');
+    $('goLog').classList.toggle('hidden',!S.canLog); $('goStats').classList.toggle('hidden',!S.canStats); $('goNotify').classList.toggle('hidden',!S.notify); $('goPerm').classList.toggle('hidden',!S.permAdmin); $('goMkAp').classList.toggle('hidden',!(S.mkStats&&!S.viewAs)); $('goSys').classList.toggle('hidden',!!S.noSys);
     recUI(); vaSync(); };   // خانة «عرض صفحة معلم» تظهر بعد التحقق من الصلاحية من الخادم
   const backToLogin=(m)=>{ S.restoring=false; READY=null; logoutLocal(); if(m) $('loginErr').textContent=m; };
 
