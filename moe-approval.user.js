@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         فحص الرصد (الدرجات والعبارات الوصفية) — الاعتماد الداخلي
 // @namespace    hamdan-school
-// @version      2.6
+// @version      2.7
 // @updateURL    https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @downloadURL  https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @description  يفحص المواد في صفحة الاعتماد الداخلي لصف واحد أو لكل الصفوف، يعتمد المكتمل، ويعدّ الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية لكل شعبة (التقويم المستمر، امتحان نهاية الفصل، العبارات الوصفية)
@@ -99,6 +99,7 @@
   /* =====================================================================
      Part 2: runs on the ministry approval page. Adds the floating icon.
      ===================================================================== */
+  if (window.top !== window.self) return;   // لا يعمل داخل إطار شاشة التخفيض (iframe) في الصفحة نفسها
   var RED = '#7b1c26', CREAM = '#fbf5ea', BD = '#ecdcc0', GREEN = '#1e7d34', MISS = '#b3261e', AMBER = '#b07a00';
   var SKEY = 'hmdBatchV1';
   var NOTE1 = 'الأرقام الحمراء: عدد الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية.';
@@ -274,12 +275,25 @@
   function rsave(r) { try { if (r) { r.at = Date.now(); sessionStorage.setItem(RKEY, JSON.stringify(r)); } else sessionStorage.removeItem(RKEY); } catch (e) {} }
   function vis(e) {
     if (!e || (P && P.contains(e)) || (typeof fab !== 'undefined' && e === fab)) return false;
-    var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden';
+    var w = e.ownerDocument && e.ownerDocument.defaultView;
+    if (!w || !e.isConnected) return false;
+    var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && w.getComputedStyle(e).visibility !== 'hidden';
   }
+  // شاشة التخفيض تُفتح في نافذة jQuery UI داخلها إطار (iframe) من الموقع نفسه، فيُبحث في الصفحة وفي إطاراتها الظاهرة
+  function docs() {
+    var out = [document];
+    for (var i = 0; i < out.length; i++) {
+      [].forEach.call(out[i].querySelectorAll('iframe,frame'), function (f) {
+        try { var d = f.contentDocument; if (d && d.body && out.indexOf(d) < 0 && vis(f)) out.push(d); } catch (e) {}
+      });
+    }
+    return out;
+  }
+  function qsa(sel) { var r = []; docs().forEach(function (d) { r = r.concat([].slice.call(d.querySelectorAll(sel))); }); return r; }
   // زرا «حفظ» و«إلغاء» في شاشة التخفيض صورتان قد لا تحملان نصًا، والعناوين نفسها صور؛
   // لذلك يُبحث بالنص/الصورة/المعرّف، ثم بالأزرار التي ظهرت بعد فتح الشاشة (before)، ويُستبعد الإلغاء والتنقل بين الصفحات.
   function clickables() {
-    return [].slice.call(document.querySelectorAll('input[type=image],input[type=submit],input[type=button],button,a,img')).filter(vis)
+    return qsa('input[type=image],input[type=submit],input[type=button],button,a,img').filter(vis)
       .map(function (e) { return e.tagName === 'IMG' && e.closest('a,button') ? e.closest('a,button') : e; })
       .filter(function (e, i, arr) { return arr.indexOf(e) === i; });
   }
@@ -294,7 +308,7 @@
     var all = clickables(), fresh = before ? all.filter(function (e) { return before.indexOf(e) < 0; }) : all;
     var s1 = fresh.filter(isSave)[0];
     if (s1) return s1;
-    var head = [].slice.call(document.querySelectorAll('td,th,span,div,b,p,font,img')).filter(function (e) {
+    var head = qsa('td,th,span,div,b,p,font,img').filter(function (e) {
       return /الطلبه المخفضون|الطلبه المخفضين|تفاصيل التخفيض/.test(norm(T(e) || e.alt || e.title)) && !e.querySelector('td,div,table') && vis(e);
     })[0];
     if (!before && !head) return null;
@@ -314,7 +328,7 @@
   async function okDlg() {
     for (var i = 0; i < 4 && !leaving; i++) {
       await sleep(1200);
-      var b = [].slice.call(document.querySelectorAll('input[type=button],input[type=submit],button,a,span,div')).filter(function (x) {
+      var b = qsa('input[type=button],input[type=submit],button,a,span,div').filter(function (x) {
         if (!vis(x)) return false;
         var t = norm(x.value || T(x));
         return /^(نعم|موافق|تاكيد|ok)$/i.test(t) && !x.querySelector('input,button,a');
@@ -326,12 +340,17 @@
   async function clickReduceSave(b) {
     var r = rload() || { tries: {} };
     r.step = 'saved'; rsave(r);
-    try { window.confirm = function () { return true; }; } catch (e) {}
+    docs().forEach(function (d) { try { var w = d.defaultView; w.confirm = function () { return true; }; w.alert = function (m) { DIAG.push({ alert: String(m).slice(0, 200) }); }; } catch (e) {} });
     rlSave();
     b.click();
     await okDlg();
-    for (var i = 0; i < 20 && !leaving; i++) { if (!document.body.contains(b) || !vis(b)) break; await sleep(500); }
+    for (var i = 0; i < 20 && !leaving; i++) { if (!vis(b)) break; await sleep(500); }
     if (leaving) return 'reload';
+    await sleep(1500);
+    await okDlg();
+    // أغلق نافذة التفاصيل إن بقيت مفتوحة ثم يُعاد فحص المادة
+    [].slice.call(document.querySelectorAll('.ui-dialog-titlebar-close')).filter(vis).forEach(function (x) { try { x.click(); } catch (e) {} });
+    await sleep(800);
     rlUndo();
     r = rload() || r; r.step = null; rsave(r);
     return true;
