@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         فحص الرصد (الدرجات والعبارات الوصفية) — الاعتماد الداخلي
 // @namespace    hamdan-school
-// @version      2.3
+// @version      2.4
 // @updateURL    https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @downloadURL  https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @description  يفحص المواد في صفحة الاعتماد الداخلي لصف واحد أو لكل الصفوف، يعتمد المكتمل، ويعدّ الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية لكل شعبة (التقويم المستمر، امتحان نهاية الفصل، العبارات الوصفية)
@@ -202,7 +202,13 @@
       return;
     }
     if (kind === 'ExternallyApproved') { s.status = 'already'; return; }
-    if (kind === 'ViewReductionDetails') { s.status = 'manual'; s.msgs.push('تفاصيل التخفيض — اعتمدها يدويًا'); return; }
+    if (kind === 'ViewReductionDetails') {
+      // طلبة لديهم قرار تخفيض درجات: تُفتح شاشة «الطلبة المخفضون» ويُضغط «حفظ» ثم يُعاد الاعتماد
+      var res = await reduce(s);
+      if (res === 'reload') { var er = new Error('reload'); er.reload = true; throw er; }
+      if (res === true) return check(s);
+      s.status = 'manual'; s.msgs.push('تفاصيل التخفيض — تعذّر الحفظ تلقائيًا، اعتمدها يدويًا'); return;
+    }
     if (/^(IntegrationErrorWithWorkFlow|NotApprovedResults|ExternalApprovalRequest)$/.test(kind)) { s.status = 'manual'; s.msgs.push(v.split('_').slice(1).join('_') || kind); return; }
     if (/<table/i.test(v)) {
       s.status = 'done';
@@ -220,6 +226,7 @@
       try { await check(s); }
       catch (e) {
         if (e && e.blocked) { s.status = 'wait'; onUpdate(); throw e; }
+        if (e && e.reload) { s.status = 'wait'; throw e; }
         s.status = 'error'; s.msgs.push(String(e.message || e));
       }
       onUpdate();
@@ -227,6 +234,74 @@
     }
   }
   function closeReport() { try { if (rptWin && !rptWin.closed) rptWin.close(); } catch (e) {} }
+
+  // ---------- قرار تخفيض الدرجات (ViewReductionDetails) ----------
+  // تُفتح الشاشة بالضغط الحقيقي على «اعتمد النتيجة» للمادة، ثم يُضغط «حفظ» تحت «الطلبة المخفضون»
+  // وتُقبل رسائل التأكيد، ثم تُفحص المادة مرة أخرى فتُعتمد. محاولة واحدة لكل مادة (hmdReduceV1).
+  var RKEY = 'hmdReduceV1';
+  // قبل أي ضغطة قد تعيد تحميل الصفحة تُحفظ حالة الفحص (RL.save) حتى يُكمل بعد التحميل، وتُلغى إن لم يحدث (RL.undo)
+  var RL = { save: null, undo: null };
+  function rlSave() { try { if (RL.save) RL.save(); } catch (e) {} }
+  function rlUndo() { try { if (RL.undo) RL.undo(); } catch (e) {} }
+  function rload() { try { var r = JSON.parse(sessionStorage.getItem(RKEY) || 'null'); return r && Date.now() - (r.at || 0) < 30 * 60000 ? r : null; } catch (e) { return null; } }
+  function rsave(r) { try { if (r) { r.at = Date.now(); sessionStorage.setItem(RKEY, JSON.stringify(r)); } else sessionStorage.removeItem(RKEY); } catch (e) {} }
+  function vis(e) {
+    if (!e || (P && P.contains(e)) || (typeof fab !== 'undefined' && e === fab)) return false;
+    var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden';
+  }
+  function reduceSaveBtn() {
+    var head = [].slice.call(document.querySelectorAll('td,th,span,div,b,p,font')).filter(function (e) {
+      return /الطلبه المخفضون|الطلبه المخفضين|تفاصيل التخفيض/.test(norm(T(e))) && !e.querySelector('td,div,table') && vis(e);
+    })[0];
+    if (!head) return null;
+    var c = [].slice.call(document.querySelectorAll('input[type=image],input[type=submit],input[type=button],button,a,img')).filter(function (e) {
+      if (!vis(e)) return false;
+      var t = norm(e.value || e.title || e.alt || T(e)), src = (e.getAttribute('src') || '').toLowerCase(), id = (e.id || '') + ' ' + (e.name || '');
+      return t === 'حفظ' || /save/.test(src) || /save/i.test(id);
+    }).map(function (e) { return e.tagName === 'IMG' && e.closest('a,button') ? e.closest('a,button') : e; });
+    var after = c.filter(function (e) { return head.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING; });
+    return (after.length ? after : c)[0] || null;
+  }
+  async function okDlg() {
+    for (var i = 0; i < 4 && !leaving; i++) {
+      await sleep(1200);
+      var b = [].slice.call(document.querySelectorAll('input[type=button],input[type=submit],button,a,span,div')).filter(function (x) {
+        if (!vis(x)) return false;
+        var t = norm(x.value || T(x));
+        return /^(نعم|موافق|تاكيد|ok)$/i.test(t) && !x.querySelector('input,button,a');
+      })[0];
+      if (!b) return;
+      b.click();
+    }
+  }
+  async function clickReduceSave(b) {
+    var r = rload() || { tries: {} };
+    r.step = 'saved'; rsave(r);
+    try { window.confirm = function () { return true; }; } catch (e) {}
+    rlSave();
+    b.click();
+    await okDlg();
+    for (var i = 0; i < 20 && !leaving; i++) { if (!reduceSaveBtn()) break; await sleep(500); }
+    if (leaving) return 'reload';
+    rlUndo();
+    r = rload() || r; r.step = null; rsave(r);
+    return true;
+  }
+  async function reduce(s) {
+    var a = [].slice.call(document.querySelectorAll('a[SbjGrdTrmExmID]')).filter(function (x) { return s.arg && (x.getAttribute('onclick') || '').indexOf(s.arg) > -1; })[0];
+    if (!a) return false;
+    var r = rload() || { tries: {} }, k = sel('الصف') + '|' + s.name;
+    r.tries = r.tries || {};
+    if (r.tries[k]) return false;
+    r.tries[k] = 1; r.step = 'open'; rsave(r);
+    rlSave();
+    a.click();
+    var b = null;
+    for (var i = 0; i < 40 && !leaving; i++) { await sleep(500); b = reduceSaveBtn(); if (b) break; }
+    if (leaving) return 'reload';
+    if (!b) { rlUndo(); r = rload() || r; r.step = null; rsave(r); return false; }
+    return clickReduceSave(b);
+  }
 
   // ---------- view model ----------
   // view = { results: [{grade, subjects, error}], current: entry|null, mode: 'idle'|'single'|'batch'|'paused'|'done', progress: '' }
@@ -465,17 +540,20 @@
     if (!subjects.length) { alert('لا توجد مواد في الجدول.\nاختر الصف والاختبار واضغط «عرض» أولًا.'); return; }
     var todo = subjects.filter(function (x) { return x.pending; });
     if (todo.length && !confirm('سيتم فحص ' + todo.length + ' مادة في الصف ' + sel('الصف') + '.\nالمواد المكتملة ستُعتمد تلقائيًا، وللناقصة سيُعدّ الطلبة لكل شعبة.\nستُفتح نافذة صغيرة للتقارير أثناء الفحص، لا تغلقها.\nمتابعة؟')) return;
-    stopped = false; DIAG = [];
+    stopped = false; DIAG = []; rsave(null);
     var entry = { grade: sel('الصف'), subjects: subjects };
     view = { results: [], current: entry, mode: 'single', progress: '', multi: false };
     ui();
     await runEntrySingle(entry);
   }
   async function runEntrySingle(entry) {
+    RL.save = function () { save({ active: true, paused: false, grades: [entry.grade], idx: 0, term: sel('الفصل الدراسي'), exam: sel('الاختبار'), phase: 'select', loads: 0, results: [], current: entry }); };
+    RL.undo = clearState;
     try {
       await runSubjects(entry.subjects, function () { if (stopped) throw new Error('stopped'); view.progress = progressText(entry.grade, entry.subjects); ui(); });
     } catch (e) {
       if (e && e.blocked) { view.mode = 'paused'; view.resumeSingle = entry; view.progress = ''; ui(); return; }
+      if (e && e.reload) { RL.save(); return; }   // الصفحة تُحمَّل من جديد (شاشة التخفيض): يُكمل الفحص بعدها
       if (stopped) return;
     }
     closeReport();
@@ -493,7 +571,7 @@
     try { rptWin = window.open('about:blank', WIN, 'width=520,height=420,left=0,top=0'); window.focus(); } catch (e) {}
     var shownNow = norm(sel('الصف')) === norm(grades[0]) && readSubjects().length > 0;
     var st = { active: true, paused: false, grades: grades, idx: 0, term: term, exam: exam, phase: shownNow ? 'shown' : 'select', loads: 0, results: [], current: null };
-    save(st);
+    save(st); rsave(null);
     stopped = false; DIAG = [];
     drive();
   }
@@ -567,6 +645,8 @@
     }
     var entry = { grade: g, subjects: subjects };
     st.current = entry; save(st);
+    RL.save = function () { st.current = entry; st.phase = 'select'; st.loads = 0; save(st); };
+    RL.undo = function () { st.phase = 'shown'; save(st); };
     try {
       await runSubjects(subjects, function () {
         if (stopped) throw new Error('stopped');
@@ -575,6 +655,7 @@
       });
     } catch (e) {
       if (e && e.blocked) { st.paused = true; st.current = entry; save(st); syncView(st); return; }
+      if (e && e.reload) { st.current = entry; st.phase = 'select'; st.loads = 0; save(st); return; }
       if (stopped) return;
     }
     if (stopped) return;
@@ -693,9 +774,21 @@
   };
   document.body.appendChild(fab);
 
-  var st0 = load();
-  if (st0) {
-    if (st0.active && !st0.paused) setTimeout(drive, 600);
-    else syncView(st0);
-  }
+  (async function boot() {
+    var r0 = rload();
+    if (r0 && r0.step === 'open') {          // شاشة التخفيض ظهرت بعد إعادة تحميل الصفحة: اضغط «حفظ»
+      var b = null;
+      for (var i = 0; i < 20; i++) { await sleep(500); b = reduceSaveBtn(); if (b) break; }
+      if (b) { if (await clickReduceSave(b) === 'reload') return; }
+      else { r0.step = null; rsave(r0); }
+    } else if (r0 && r0.step === 'saved') {  // بعد الحفظ: أغلق رسالة النجاح إن ظهرت
+      r0.step = null; rsave(r0);
+      await okDlg();
+    }
+    var st0 = load();
+    if (st0) {
+      if (st0.active && !st0.paused) setTimeout(drive, 600);
+      else syncView(st0);
+    }
+  })();
 })();
