@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         فحص الرصد (الدرجات والعبارات الوصفية) — الاعتماد الداخلي
 // @namespace    hamdan-school
-// @version      2.4
+// @version      2.5
 // @updateURL    https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @downloadURL  https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @description  يفحص المواد في صفحة الاعتماد الداخلي لصف واحد أو لكل الصفوف، يعتمد المكتمل، ويعدّ الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية لكل شعبة (التقويم المستمر، امتحان نهاية الفصل، العبارات الوصفية)
@@ -249,18 +249,40 @@
     if (!e || (P && P.contains(e)) || (typeof fab !== 'undefined' && e === fab)) return false;
     var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden';
   }
-  function reduceSaveBtn() {
-    var head = [].slice.call(document.querySelectorAll('td,th,span,div,b,p,font')).filter(function (e) {
-      return /الطلبه المخفضون|الطلبه المخفضين|تفاصيل التخفيض/.test(norm(T(e))) && !e.querySelector('td,div,table') && vis(e);
+  // زرا «حفظ» و«إلغاء» في شاشة التخفيض صورتان قد لا تحملان نصًا، والعناوين نفسها صور؛
+  // لذلك يُبحث بالنص/الصورة/المعرّف، ثم بالأزرار التي ظهرت بعد فتح الشاشة (before)، ويُستبعد الإلغاء والتنقل بين الصفحات.
+  function clickables() {
+    return [].slice.call(document.querySelectorAll('input[type=image],input[type=submit],input[type=button],button,a,img')).filter(vis)
+      .map(function (e) { return e.tagName === 'IMG' && e.closest('a,button') ? e.closest('a,button') : e; })
+      .filter(function (e, i, arr) { return arr.indexOf(e) === i; });
+  }
+  function attrs(e) { return ((e.getAttribute('src') || '') + ' ' + (e.id || '') + ' ' + (e.name || '') + ' ' + (e.getAttribute('onclick') || '') + ' ' + (e.getAttribute('href') || '') + ' ' + (e.className || '')).toLowerCase(); }
+  function label(e) { return norm(e.value || e.title || e.alt || T(e) || ((e.querySelector && e.querySelector('img')) ? e.querySelector('img').alt : '')); }
+  function isSave(e) { return label(e) === 'حفظ' || /save|hefz|hifz|hfz/.test(attrs(e)); }
+  function isOther(e) {
+    var r = e.getBoundingClientRect();
+    return /الغاء|رجوع|اغلاق|عرض|بحث/.test(label(e)) || /cancel|close|back|clear|reset|first|last|next|prev|page|arrow|btnshow|show/.test(attrs(e)) || r.width < 36;
+  }
+  function reduceSaveBtn(before) {
+    var all = clickables(), fresh = before ? all.filter(function (e) { return before.indexOf(e) < 0; }) : all;
+    var s1 = fresh.filter(isSave)[0];
+    if (s1) return s1;
+    var head = [].slice.call(document.querySelectorAll('td,th,span,div,b,p,font,img')).filter(function (e) {
+      return /الطلبه المخفضون|الطلبه المخفضين|تفاصيل التخفيض/.test(norm(T(e) || e.alt || e.title)) && !e.querySelector('td,div,table') && vis(e);
     })[0];
-    if (!head) return null;
-    var c = [].slice.call(document.querySelectorAll('input[type=image],input[type=submit],input[type=button],button,a,img')).filter(function (e) {
-      if (!vis(e)) return false;
-      var t = norm(e.value || e.title || e.alt || T(e)), src = (e.getAttribute('src') || '').toLowerCase(), id = (e.id || '') + ' ' + (e.name || '');
-      return t === 'حفظ' || /save/.test(src) || /save/i.test(id);
-    }).map(function (e) { return e.tagName === 'IMG' && e.closest('a,button') ? e.closest('a,button') : e; });
-    var after = c.filter(function (e) { return head.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING; });
-    return (after.length ? after : c)[0] || null;
+    if (!before && !head) return null;
+    var pool = (before ? fresh : all).filter(function (e) { return /^(INPUT|BUTTON|A)$/.test(e.tagName) && !isOther(e); });
+    if (head) pool = pool.filter(function (e) { return head.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING; });
+    if (!pool.length) return null;
+    // «حفظ» يسار «إلغاء» في الشاشة: الأقرب إلى اليسار
+    pool.sort(function (x, y) { return x.getBoundingClientRect().left - y.getBoundingClientRect().left; });
+    return pool[0];
+  }
+  function diagReduce(tag, before) {
+    try {
+      var all = clickables(), fresh = before ? all.filter(function (e) { return before.indexOf(e) < 0; }) : all;
+      DIAG.push({ reduce: tag, fresh: fresh.slice(0, 25).map(function (e) { var r = e.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' ' + e.outerHTML.slice(0, 260); }) });
+    } catch (e) {}
   }
   async function okDlg() {
     for (var i = 0; i < 4 && !leaving; i++) {
@@ -281,7 +303,7 @@
     rlSave();
     b.click();
     await okDlg();
-    for (var i = 0; i < 20 && !leaving; i++) { if (!reduceSaveBtn()) break; await sleep(500); }
+    for (var i = 0; i < 20 && !leaving; i++) { if (!document.body.contains(b) || !vis(b)) break; await sleep(500); }
     if (leaving) return 'reload';
     rlUndo();
     r = rload() || r; r.step = null; rsave(r);
@@ -294,11 +316,13 @@
     r.tries = r.tries || {};
     if (r.tries[k]) return false;
     r.tries[k] = 1; r.step = 'open'; rsave(r);
+    var before = clickables();
     rlSave();
     a.click();
     var b = null;
-    for (var i = 0; i < 40 && !leaving; i++) { await sleep(500); b = reduceSaveBtn(); if (b) break; }
+    for (var i = 0; i < 40 && !leaving; i++) { await sleep(500); b = reduceSaveBtn(before); if (b) { await sleep(600); b = reduceSaveBtn(before) || b; break; } }
     if (leaving) return 'reload';
+    diagReduce(b ? 'found ' + b.outerHTML.slice(0, 200) : 'notfound', before);
     if (!b) { rlUndo(); r = rload() || r; r.step = null; rsave(r); return false; }
     return clickReduceSave(b);
   }
