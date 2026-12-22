@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>مَدار | رصد الدرجات</title>
+<meta name="description" content="رصد درجات التقويم المستمر وامتحان نهاية الفصل — مدرسة الشيخ حمدان بن خميس اليوسفي (٧-١٠)">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="مَدار — منظومة مدرسية رقمية">
+<meta property="og:title" content="مَدار | رصد الدرجات">
+<meta property="og:description" content="رصد درجات التقويم المستمر وامتحان نهاية الفصل — مدرسة الشيخ حمدان بن خميس اليوسفي (٧-١٠)">
+<meta property="og:url" content="https://hamdanschool2006-maker.github.io/absence-form/marks/">
+<meta property="og:image" content="https://hamdanschool2006-maker.github.io/absence-form/marks/preview.jpg?v=1">
+<meta property="og:image:width" content="600"><meta property="og:image:height" content="600">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#1a2d57">
+<meta name="apple-mobile-web-app-title" content="رصد الدرجات">
+<link rel="icon" type="image/png" sizes="64x64" href="madar-favicon.png?v=1">
+<link rel="icon" type="image/png" sizes="192x192" href="madar-icon-192.png?v=1">
+<link rel="apple-touch-icon" href="madar-apple-icon.png?v=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<style>
+:root{--m1:#1a2d57;--m2:#2a4f96;--mg:#e0bd6a;--mg2:#c9a043;--bg:#eef3fb;--card:#fff;--ink:#16233f;--mut:#5b6785;--soft:#edf2fb;--line:#e3e9f4;--red:#c0392b;--redsoft:#fdecea;--ok:#1e7d34}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Tajawal','Segoe UI',Tahoma,sans-serif;font-size:16px;line-height:1.55}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+.hidden{display:none!important}
+.page{max-width:560px;margin:0 auto;padding:10px 18px 110px}
+/* شاشة البداية */
+#splash{position:fixed;inset:0;z-index:999;background:var(--m1);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transition:opacity .45s}
+#splash.out{opacity:0}#splash svg{width:74px;height:74px}#splash h1{font-size:62px;margin:4px 0 0;line-height:1.2}
+#splash .en{color:var(--mg);font-size:24px;font-family:Arial,sans-serif;letter-spacing:.6px}#splash .tag{font-size:18px}
+#splash hr{width:min(78%,340px);border:0;border-top:1px solid #ffffff59;margin:20px 0}#splash .pl{color:var(--mg);font-size:20px;font-weight:800}
+/* بطاقة مَدار */
+.brand{background:var(--m1);border-radius:26px;padding:20px 16px 16px;text-align:center;color:#fff;margin:6px 0 10px;box-shadow:0 12px 28px rgba(26,45,87,.25)}
+.brand svg{width:52px;height:52px}.brand h1{margin:2px 0 0;font-size:40px;line-height:1.2}
+.brand .en{color:var(--mg);font-size:18px;font-family:Arial,sans-serif;letter-spacing:.6px}.brand .tag{font-size:15px}
+.brand hr{border:0;border-top:1px solid #ffffff4d;margin:12px 8px}.brand .pl{font-size:19px;font-weight:800;color:var(--mg)}
+.sch{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--mut);margin:0 0 16px}
+.sch img{width:28px;height:28px;border-radius:50%;background:#fff;object-fit:contain}
+h2.lt{text-align:center;font-size:26px;margin:4px 0 2px}.who{text-align:center;color:var(--mut);font-size:14.5px;margin:0 0 14px}
+.card{background:var(--card);border-radius:22px;padding:22px 18px;box-shadow:0 6px 20px rgba(22,51,110,.08);border:1px solid var(--line)}
+.field{margin-bottom:14px}.field label{display:block;color:var(--mut);font-size:15px;margin-bottom:6px}
+.ctl{width:100%;border:1.5px solid #d9e2f1;background:#f4f7fc;border-radius:14px;padding:12px 14px;font-size:17px;min-height:52px}
+.ctl:focus{outline:none;border-color:var(--m1);box-shadow:0 0 0 3px #1a2d5722}
+.rem{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:15px;margin:4px 0 6px}.rem input{width:20px;height:20px;accent-color:var(--m1)}
+.btn{display:block;width:100%;border:0;border-radius:16px;padding:14px;margin-top:12px;color:#fff;font-size:18px;font-weight:700;background:linear-gradient(90deg,var(--m1),var(--m2));box-shadow:0 8px 18px rgba(26,45,87,.28)}
+.btn:disabled{opacity:.6}
+.err{color:var(--red);font-size:14.5px;min-height:1.3em;margin-top:8px;text-align:center}
+.foot{text-align:center;color:var(--mut);font-size:12.5px;margin-top:22px;line-height:1.7}
+/* ترويسة الجدول */
+.hero{position:relative;margin:-10px -18px 0;padding:calc(12px + env(safe-area-inset-top)) 16px 54px;background:linear-gradient(160deg,var(--m1),#24407a);border-radius:0 0 26px 26px;color:#fff;text-align:center}
+.hero .row{display:flex;justify-content:space-between;align-items:center}
+.hic{width:42px;height:42px;border:0;background:#ffffff1a;border-radius:12px;display:grid;place-items:center;color:#fff}
+.hero svg.bk{width:34px;height:34px}.hero h1{margin:0;font-size:28px;line-height:1.15}.hero p{margin:0;color:var(--mg);font-weight:800;font-size:15px}
+.wel{position:relative;z-index:2;margin:-38px 4px 12px;background:var(--card);border-radius:20px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 22px rgba(22,51,110,.14)}
+.av{width:50px;height:50px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:21px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--m1),#3a64b0);border:2.5px solid var(--mg2)}
+.wel b{display:block;font-size:16.5px}.wel small{color:var(--mut);font-size:13.5px}
+/* الشريط العلوي */
+.tb{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:30;margin:-10px -18px 12px;padding:calc(10px + env(safe-area-inset-top)) 18px 10px;background:#eef3fbf0;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.tb h3{margin:0;font-size:19px;text-align:center;flex:1;line-height:1.3}.tb .bk{width:40px;height:40px;border-radius:12px;border:0;background:#fff;color:var(--m1);display:grid;place-items:center;box-shadow:0 2px 8px rgba(22,51,110,.1);flex:none}
+.tb>span{width:40px}
+.sub{text-align:center;color:var(--mut);font-size:14px;margin:-6px 0 12px}
+/* الجدول */
+.tabs{display:flex;gap:4px;margin:0 0 12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:4px}
+.tabs button{flex:1;border:0;background:none;border-radius:10px;padding:8px 2px;font-weight:700;color:var(--mut);font-size:14.5px}
+.tabs button[aria-selected="true"]{background:var(--m1);color:#fff}
+.next{background:#fff7e6;border:1px solid #f1dfb2;color:#7a5a12;border-radius:14px;padding:10px 14px;margin-bottom:12px;font-weight:700;text-align:center}
+.next small{display:block;font-weight:500;color:var(--mut);font-size:13px}
+.exc{display:flex;align-items:center;gap:12px;background:#fff;border:1.5px solid transparent;border-radius:16px;padding:10px 12px;margin-bottom:9px;box-shadow:0 3px 10px rgba(22,51,110,.07)}
+.exc.today{border-color:var(--mg2);background:#fffcf3}.exc.past{opacity:.55}
+.exd{flex:none;width:58px;text-align:center;line-height:1.2;border-inline-end:1px solid var(--line);padding-inline-end:10px}
+.exd b{display:block;font-size:22px;color:var(--m1)}.exd small{display:block;font-size:11.5px;color:var(--mut);font-weight:700}
+.exm{flex:1;min-width:0}.exm b{display:block;font-size:16px;line-height:1.4}.exm small{display:block;color:var(--mut);font-size:13px}
+.exm i{font-style:normal;font-size:11.5px;font-weight:800;border-radius:20px;padding:1px 8px;margin-inline-start:6px;background:#fff2d6;color:#8a6410}
+.exa{flex:none;border:1.6px solid var(--m1);background:#fff;color:var(--m1);border-radius:12px;padding:6px 9px;font-weight:800;font-size:13px;line-height:1.3}
+.sep{text-align:center;color:var(--mut);font-size:12.5px;margin:2px 0 10px}
+/* الرصد */
+.grs{display:flex;gap:6px;margin-bottom:10px}.grs button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:8px;font-weight:700}
+.grs button[aria-selected="true"]{background:var(--m1);color:#fff;border-color:var(--m1)}
+.secs{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:7px;margin-bottom:12px}
+.secs button{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:7px 2px;font-weight:800;font-size:17px;color:var(--m1);line-height:1.2}
+.secs button small{display:block;font-size:11px;font-weight:600;color:var(--mut)}.secs button.done small{color:var(--ok)}
+.secs button[aria-selected="true"]{border-color:var(--mg2);box-shadow:0 0 0 2px var(--mg2) inset;background:#fffcf3}
+.hint{background:#eaf0fa;color:var(--m1);border-radius:12px;padding:8px 12px;font-size:13.5px;margin-bottom:10px;text-align:center}
+.ear{background:#fff;border:1.5px solid transparent;border-radius:14px;padding:8px 10px;margin-bottom:7px;box-shadow:0 2px 8px rgba(22,51,110,.06)}
+.ear.abs{border-color:var(--red);background:var(--redsoft)}
+.ear .top{display:flex;align-items:center;gap:8px}.ear .top>small{color:var(--mg2);font-weight:800;min-width:22px;text-align:center}
+.ear .nm{flex:1;min-width:0;font-weight:500;font-size:15.5px;line-height:1.4}
+.ab{flex:none;border:1.5px solid var(--line);background:#f4f7fc;border-radius:10px;padding:5px 12px;font-weight:800;font-size:14px;color:var(--mut);min-width:64px}
+.ab[aria-pressed="true"]{background:var(--red);border-color:var(--red);color:#fff}
+.ear input{width:100%;margin-top:7px;border:1px solid #f3c5c0;background:#fff;border-radius:10px;padding:7px 10px;font-size:14.5px}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 18px rgba(22,51,110,.08);padding:10px 16px calc(12px + env(safe-area-inset-bottom))}
+.bar .in{max-width:560px;margin:0 auto;display:flex;gap:12px;align-items:center}
+.bar span{flex:none;text-align:center;color:var(--mut);font-size:13px;line-height:1.3}.bar span b{display:block;color:var(--ink);font-size:19px}
+.bar .btn{margin:0;flex:1}
+.empty{text-align:center;color:var(--mut);padding:26px 10px}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:100;background:var(--ink);color:#fff;border-radius:14px;padding:10px 16px;font-size:14.5px;max-width:90%;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.toast.bad{background:var(--red)}
+
+.flt{display:flex;gap:8px;margin-bottom:12px}.flt .field{flex:1;margin:0}.flt label{font-size:13.5px;margin-bottom:4px}.flt .ctl{min-height:46px;padding:8px 10px;font-size:15.5px}
+.sumbar{text-align:center;color:var(--mut);font-size:14px;margin:0 0 8px}
+.grp{color:var(--m1);font-weight:800;font-size:15px;margin:14px 4px 6px}
+.mkc{display:block;width:100%;text-align:right;background:#fff;border:1.5px solid transparent;border-radius:16px;padding:11px 14px;margin-bottom:8px;box-shadow:0 3px 10px rgba(22,51,110,.07)}
+.mkc b{display:block;font-size:16px}.mkc small{display:block;color:var(--mut);font-size:13px;margin:2px 0 5px}
+.mks{display:inline-block;font-style:normal;font-size:12px;font-weight:800;border-radius:20px;padding:2px 10px;margin-inline-end:6px}
+.mks.ok{background:#e3f4e6;color:var(--ok)}.mks.no{background:#fff2d6;color:#8a6410}.mks.mv{background:#eaf0fa;color:var(--m1)}.mks.dr{background:var(--redsoft);color:var(--red)}
+.mkr{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid transparent;border-radius:14px;padding:7px 10px;margin-bottom:7px;box-shadow:0 2px 8px rgba(22,51,110,.06)}
+.mkr>small{color:var(--mg2);font-weight:800;min-width:22px;text-align:center;flex:none}
+.mkr .nm{flex:1;min-width:0;font-weight:500;font-size:15.5px;line-height:1.4}
+.mkin{width:62px;flex:none;text-align:center;font-size:19px;font-weight:700;background:#f4f7fc;border:1.5px solid #d9e2f1;border-radius:12px;padding:6px 4px;direction:ltr;min-height:44px}
+.mkin:focus{outline:none;border-color:var(--m1);background:#fff}.mkin:disabled{opacity:.6}.mkin::placeholder{color:var(--red);font-size:13px;opacity:1}
+.mkab{flex:none;width:40px;height:44px;border:1.5px solid var(--line);background:#f4f7fc;border-radius:12px;font-weight:800;color:var(--mut)}
+.mkab[aria-pressed="true"]{background:var(--red);border-color:var(--red);color:#fff}
+.mkr.bad,.mkr.miss{border-color:var(--red);background:var(--redsoft)}
+.nnote{background:#eaf0fa;color:var(--m1);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:10px;line-height:1.6}
+.bar em{display:block;color:var(--red);font-style:normal}
+</style>
+</head>
+<body>
+<div id="splash" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#e0bd6a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1z"/><path d="M12 6v14"/></svg><h1>مَدار</h1><div class="en">MADAR</div><div class="tag">منظومة مدرسية رقمية</div><hr><div class="pl">رصد الدرجات</div></div>
+<div class="page">
+  <section id="vLogin" class="hidden">
+    <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="#e0bd6a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1z"/><path d="M12 6v14"/></svg><h1>مَدار</h1><div class="en">MADAR</div><div class="tag">منظومة مدرسية رقمية</div><hr><div class="pl">رصد الدرجات</div></div>
+    <div class="sch"><img src="https://hamdanschool7-10.github.io/HamdanSchool/school-crest.png" alt="">مدرسة الشيخ حمدان بن خميس اليوسفي (٧-١٠)</div>
+    <h2 class="lt">تسجيل الدخول</h2>
+    <div class="who">بالرقم المدني وكلمة مرور منصة المعلم.</div>
+    <div class="card">
+      <div class="field"><label for="civil">الرقم المدني</label><input class="ctl" id="civil" inputmode="numeric" autocomplete="username"></div>
+      <div class="field"><label for="pass">كلمة المرور</label><input class="ctl" id="pass" type="password" autocomplete="current-password"></div>
+      <label class="rem"><input type="checkbox" id="remember" checked>تذكرني على هذا الجهاز</label>
+      <div class="err" id="loginErr"></div>
+      <button class="btn" id="loginBtn" type="button">دخول</button>
+    </div>
+    <div class="foot">تصميم أ. عبدالله الشكيلي<br>أخصائي أنظمة مدرسية</div>
+  </section>
+
+  <section id="vList" class="hidden">
+    <div class="hero"><div class="row"><span style="width:42px"></span>
+      <div><svg class="bk" viewBox="0 0 24 24" fill="none" stroke="#e0bd6a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1z"/><path d="M12 6v14"/></svg><h1>مَدار</h1><p>رصد الدرجات</p></div>
+      <button class="hic" id="outBtn" type="button" aria-label="تسجيل الخروج" title="تسجيل الخروج"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg></button></div></div>
+    <div class="wel"><div class="av" id="wAv"></div><div><b id="wName"></b><small>شعبك وموادك حسب الجدول المدرسي</small></div></div>
+    <div class="flt">
+      <div class="field"><label for="mkTerm">الفصل الدراسي</label><select class="ctl" id="mkTerm"><option value="1">الفصل الأول</option><option value="2">الفصل الثاني</option></select></div>
+      <div class="field"><label for="mkExam">الاختبار</label><select class="ctl" id="mkExam"><option value="cont">التقويم المستمر</option><option value="final">امتحان نهاية الفصل</option></select></div>
+    </div>
+    <div id="mkList"></div>
+  </section>
+
+  <section id="vEntry" class="hidden">
+    <div class="tb"><button class="bk" id="mkBack" type="button" aria-label="رجوع"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><h3 id="mkTitle"></h3><span></span></div>
+    <div class="sub" id="mkSub"></div>
+    <div id="mkWrap"></div>
+  </section>
+</div>
+<div class="bar hidden" id="mkBar"><div class="in"><span id="mkCnt"></span><button class="btn" id="mkSave" type="button">حفظ الدرجات</button></div></div>
+
+<script>
+const API_URL='https://script.google.com/macros/s/AKfycbypcbfpTOgvWsYWgVaOwmBcmT-gltaM8bt_kIJ4DYbxccvJkzZRjaY2gYIT1q2cg7jEnw/exec';
+const $=id=>document.getElementById(id);
+const AR='٠١٢٣٤٥٦٧٨٩', ar=n=>String(n).replace(/\d/g,d=>AR[d]);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const S={token:null,name:'',finalOk:true};
+const lget=k=>{try{return localStorage.getItem(k);}catch(e){return null;}}, lset=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){}};
+const RKEY='mdrMarksRemember';
+let tT=null;
+function toast(t,bad){ const o=document.querySelector('.toast'); if(o) o.remove(); const d=document.createElement('div'); d.className='toast'+(bad?' bad':''); d.textContent=t; document.body.appendChild(d); clearTimeout(tT); tT=setTimeout(()=>d.remove(),4000); }
+async function call(action,...args){
+  for(let i=0;i<3;i++){
+    let r;
+    try{ const res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:action,args:args})}); r=await res.json(); }
+    catch(e){ if(i<2){ await new Promise(z=>setTimeout(z,1200*(i+1))); continue; } throw new Error('تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.'); }
+    if(r.ok) return r.data;
+    if(r.retry&&i<2){ await new Promise(z=>setTimeout(z,1500*(i+1))); continue; }
+    throw new Error(r.error||'حدث خطأ.');
+  }
+}
+function handleErr(e){
+  const m=(e&&e.message)||String(e);
+  if(/انتهت الجلسة|سجّل الدخول|متاحة حاليًا|ليست لديك صلاحية/.test(m)){ S.token=null; showLogin(m); return; }
+  toast(m,true);
+}
+function show(v){ ['vLogin','vList','vEntry'].forEach(x=>$(x).classList.toggle('hidden',x!==v)); if(v!=='vEntry') $('mkBar').classList.add('hidden'); window.scrollTo(0,0); }
+function showLogin(err){ show('vLogin'); $('loginErr').textContent=err||''; }
+const muscatNow=()=>new Date(Date.now()+240*60000);
+function mkDefTerm(){ const m=muscatNow().getUTCMonth(); return (m>=7||m===0)?'1':'2'; }
+function enter(r){
+  S.token=r.token; S.name=r.name||''; S.finalOk=r.finalOk!==false;
+  if(r.remember) lset(RKEY,r.remember);
+  $('wName').textContent=S.name; $('wAv').textContent=(S.name.trim().split(/\s+/)[0]||'').charAt(0);
+  const fo=$('mkExam').querySelector('option[value="final"]'); fo.disabled=!S.finalOk; fo.textContent=S.finalOk?'امتحان نهاية الفصل':'امتحان نهاية الفصل 🔒';
+  $('mkTerm').value=lget('mdrMkTerm')||mkDefTerm(); $('mkExam').value=(S.finalOk&&lget('mdrMkExam'))||'cont';
+  show('vList'); mkLoad();
+}
+$('loginBtn').onclick=async()=>{
+  const c=$('civil').value.replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/\D/g,''), p=$('pass').value, b=$('loginBtn');
+  if(!c||!p){ $('loginErr').textContent='أدخل الرقم المدني وكلمة المرور.'; return; }
+  b.disabled=true; b.textContent='جارٍ الدخول…'; $('loginErr').textContent='';
+  try{ enter(await call('marksLogin',c,p,$('remember').checked)); $('pass').value=''; }
+  catch(e){ $('loginErr').textContent=e.message; }
+  b.disabled=false; b.textContent='دخول';
+};
+$('pass').onkeydown=e=>{ if(e.key==='Enter') $('loginBtn').click(); };
+$('outBtn').onclick=()=>{ if(!confirm('هل تريد تسجيل الخروج؟')) return; const rt=lget(RKEY); call('logout',S.token,rt).catch(()=>{}); lset(RKEY,null); S.token=null; showLogin(''); };
+
+/* رصد الدرجات (كما في منصة المعلم): الشعب والمواد من الجدول المدرسي، ولا يُحفظ إلا بعد رصد كل الطلاب.
+ ما يُكتب قبل الحفظ يبقى مسودة في الجهاز (mdrMk|المفتاح). بعد النقل إلى البوابة التعليمية تُقفل الدرجات. */
+const MK_TERMS={'1':'الفصل الدراسي الأول','2':'الفصل الدراسي الثاني'}, MK_EXAMS={cont:'التقويم المستمر',final:'امتحان نهاية الفصل الدراسي'};
+const MK_NOABS=['الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية','تقنية المعلومات','المهارات الحياتية'];
+const MK={term:'',exam:'',list:null,cur:null,seq:0,oseq:0};
+const mkKey=c=>[MK.term,MK.exam,c.grade,c.section,c.subj].join('|');
+const mkBad=(v,max,noAbs)=>v!==''&&(v==='غ'?!!noAbs:(!/^\d{1,3}$/.test(v)||+v>max));
+$('mkTerm').onchange=$('mkExam').onchange=()=>{ lset('mdrMkTerm',$('mkTerm').value); lset('mdrMkExam',$('mkExam').value); mkLoad(); };
+async function mkLoad(){
+  const w=$('mkList'), seq=++MK.seq;
+  MK.term=$('mkTerm').value; MK.exam=$('mkExam').value; MK.list=null;
+  w.innerHTML='<div class="empty">جارٍ التحميل…</div>';
+  try{ const r=await call('getMarksClasses',S.token,MK.term,MK.exam); if(seq!==MK.seq) return; MK.list=r||[]; mkRender(); }
+  catch(e){ if(seq!==MK.seq) return; w.innerHTML='<div class="empty">'+esc(e.message)+'<br><button class="exa" id="mkRetry" style="margin-top:10px">إعادة المحاولة</button></div>'; $('mkRetry').onclick=mkLoad; handleErr(e); }
+}
+function mkRender(){
+  const w=$('mkList'), L=MK.list; if(!L) return;
+  if(!L.length){ w.innerHTML='<div class="empty">'+(MK.exam==='final'?'لا توجد لك في الجدول المدرسي مواد لها امتحان نهاية الفصل.':'لا توجد لك شعب في الجدول المدرسي. راجع الإدارة.')+'</div>'; return; }
+  let h='<div class="sumbar">رُصدت '+ar(L.filter(c=>c.saved).length)+' من '+ar(L.length)+'</div>', g='';
+  L.forEach((c,i)=>{
+    if(c.grade!==g){ g=c.grade; h+='<div class="grp">الصف '+esc(g)+'</div>'; }
+    const dr=!c.moved&&lget('mdrMk|'+mkKey(c));
+    h+='<button class="mkc" type="button" data-i="'+i+'"><b>'+esc(c.subj)+' — '+esc(c.grade)+' / '+ar(c.section)+'</b>'+
+      '<small>'+ar(c.count)+' طالبًا · الدرجة العظمى '+ar(c.max)+(c.saved?' · آخر حفظ '+ar(c.saved):'')+'</small>'+
+      (c.moved?'<i class="mks mv">🔒 نُقلت إلى البوابة التعليمية</i>':c.saved?'<i class="mks ok">✔ محفوظة</i>':'<i class="mks no">لم تُرصد</i>')+
+      (dr?'<i class="mks dr">درجات لم تُحفظ بعد</i>':'')+'</button>';
+  });
+  w.innerHTML=h;
+}
+$('mkList').onclick=e=>{ const b=e.target.closest('.mkc'); if(b) mkOpen(MK.list[+b.dataset.i]); };
+async function mkOpen(c){
+  MK.cur=null; show('vEntry');
+  $('mkTitle').textContent=c.subj+' — '+c.grade+' / '+ar(c.section);
+  $('mkSub').textContent=MK_EXAMS[MK.exam]+' · '+MK_TERMS[MK.term]+' · الدرجة العظمى '+ar(c.max);
+  $('mkWrap').innerHTML='<div class="empty">جارٍ تحميل الطلاب…</div>';
+  const seq=++MK.oseq, key=mkKey(c);
+  try{
+    const r=await call('getMarks',S.token,MK.term,MK.exam,c.grade,c.section,c.subj);
+    if(seq!==MK.oseq||$('vEntry').classList.contains('hidden')) return;
+    const cur={grade:c.grade,section:c.section,subj:c.subj,key:key,max:r.max,students:r.students||[],moved:r.moved===true,saved:r.saved,init:{},val:{},
+      noAbs:r.absent===false||MK_NOABS.indexOf(c.subj)>-1||MK.exam==='cont'};   // «غ» للامتحان فقط
+    cur.students.forEach(s=>{ const v=r.marks&&r.marks[s.id]; cur.init[s.id]=v===undefined||v===null?'':String(v); cur.val[s.id]=cur.init[s.id]; });
+    let restored=false;
+    if(!cur.moved){ try{ const d=JSON.parse(lget('mdrMk|'+key)||'null');
+      if(d) cur.students.forEach(s=>{ if(typeof d[s.id]==='string'&&d[s.id]!==cur.val[s.id]&&!(cur.noAbs&&d[s.id]==='غ')){ cur.val[s.id]=d[s.id]; restored=true; } }); }catch(e){} }
+    else lset('mdrMk|'+key,null);
+    MK.cur=cur; mkEntry();
+    if(restored) toast('استُعيدت درجات أدخلتها في هذا الجهاز ولم تحفظها بعد.');
+  }catch(e){ if(seq===MK.oseq) $('mkWrap').innerHTML='<div class="empty">'+esc(e.message)+'</div>'; handleErr(e); }
+}
+const mkDirty=()=>!!MK.cur&&MK.cur.students.some(s=>MK.cur.val[s.id]!==MK.cur.init[s.id]);
+function mkDraft(){ const c=MK.cur; if(!c||c.moved) return; lset('mdrMk|'+c.key,mkDirty()?JSON.stringify(c.val):null); }
+function mkEntry(){
+  const c=MK.cur, w=$('mkWrap'), ro=c.moved;
+  let h=ro?'<div class="nnote">🔒 نُقلت هذه الدرجات إلى البوابة التعليمية، فلا يمكن تعديلها هنا. للتعديل ادخل إلى موقع البوابة التعليمية إن كانت فترة الإدخال ما تزال مفتوحة.</div>'
+    :'<div class="hint">أدخل درجة كل طالب عددًا صحيحًا من ٠ إلى '+ar(c.max)+(c.noAbs?'':'، واضغط «غ» للطالب الغائب')+'. لا تُحفظ الدرجات إلا بعد رصد جميع الطلاب، ويمكنك تعديلها بعد الحفظ حتى تُنقل إلى البوابة التعليمية.</div>';
+  if(c.saved&&!ro) h+='<div class="sumbar">آخر حفظ '+ar(c.saved)+'</div>';
+  if(!c.students.length) h+='<div class="empty">لا يوجد طلاب في هذه الشعبة.</div>';
+  c.students.forEach((s,i)=>{
+    h+='<div class="mkr" data-id="'+esc(s.id)+'"><small>'+ar(s.m||i+1)+'</small><span class="nm">'+esc(s.name)+'</span>'+
+      '<input class="mkin" type="text" inputmode="numeric" enterkeyhint="next" autocomplete="off" maxlength="3" aria-label="درجة '+esc(s.name)+'">'+
+      (c.noAbs?'':'<button class="mkab" type="button" tabindex="-1" aria-pressed="false" aria-label="غائب: '+esc(s.name)+'">غ</button>')+'</div>';
+  });
+  w.innerHTML=h;
+  const rows=[...w.querySelectorAll('.mkr')];
+  rows.forEach((row,i)=>{
+    const id=row.dataset.id, inp=row.querySelector('.mkin'), ab=row.querySelector('.mkab');
+    const sync=()=>{ const v=c.val[id], a=v==='غ';
+      if(ab){ ab.setAttribute('aria-pressed',a); ab.disabled=ro; } if(inp.value!==(a?'':v)) inp.value=a?'':v; inp.placeholder=a?'غائب':'';
+      inp.disabled=ro||(a&&!c.noAbs); row.classList.toggle('bad',mkBad(v,c.max,c.noAbs)); };
+    inp.oninput=()=>{ const v=inp.value.replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/\D/g,'').slice(0,3);
+      c.val[id]=v; row.classList.remove('miss'); sync(); mkDraft(); mkCount(); };
+    inp.onkeydown=e=>{ if(e.key!=='Enter') return; e.preventDefault();
+      const n=rows.slice(i+1).map(r=>r.querySelector('.mkin')).find(x=>!x.disabled); if(n) n.focus(); else inp.blur(); };
+    if(ab) ab.onclick=()=>{ c.val[id]=c.val[id]==='غ'?'':'غ'; row.classList.remove('miss'); sync(); mkDraft(); mkCount(); };
+    sync();
+  });
+  $('mkBar').classList.toggle('hidden',ro||!c.students.length);
+  mkCount();
+}
+function mkCount(){
+  const c=MK.cur; if(!c) return;
+  const n=c.students.filter(s=>c.val[s.id]!=='').length, bad=c.students.filter(s=>mkBad(c.val[s.id],c.max,c.noAbs)).length;
+  $('mkCnt').innerHTML='<b>'+ar(n)+' / '+ar(c.students.length)+'</b>'+(bad?'<em>'+ar(bad)+' غير صحيحة</em>':'رُصد');
+}
+$('mkSave').onclick=async()=>{
+  const c=MK.cur; if(!c||c.moved) return;
+  const rows=[...$('mkWrap').querySelectorAll('.mkr')], miss=[], bad=[];
+  c.students.forEach((s,i)=>{ const v=c.val[s.id]; if(v==='') miss.push(i); else if(mkBad(v,c.max,c.noAbs)) bad.push(i); });
+  rows.forEach((r,i)=>r.classList.toggle('miss',miss.indexOf(i)>-1));
+  if(miss.length||bad.length){
+    const f=rows[(miss.length?miss:bad)[0]]; f.scrollIntoView({behavior:'smooth',block:'center'});
+    setTimeout(()=>{ const x=f.querySelector('.mkin'); if(x&&!x.disabled) x.focus({preventScroll:true}); },400);
+    toast(miss.length?'لم تُحفظ الدرجات: '+ar(miss.length)+' طالب دون درجة (مظلَّلون باللون الأحمر).':'درجة غير صحيحة: أدخل عددًا صحيحًا من ٠ إلى '+ar(c.max)+'.',true);
+    return;
+  }
+  const b=$('mkSave'); b.disabled=true; b.textContent='جارٍ الحفظ…';
+  try{
+    const r=await call('saveMarks',S.token,{term:MK.term,exam:MK.exam,grade:c.grade,section:c.section,subj:c.subj,marks:c.val});
+    c.students.forEach(s=>{ c.init[s.id]=c.val[s.id]; }); lset('mdrMk|'+c.key,null);
+    const it=(MK.list||[]).find(x=>mkKey(x)===c.key); if(it) it.saved=r.saved;
+    toast('تم حفظ درجات '+ar(r.count)+' طالبًا.');
+    show('vList'); mkRender();
+  }catch(e){ handleErr(e); }
+  finally{ b.disabled=false; b.textContent='حفظ الدرجات'; }
+};
+$('mkBack').onclick=()=>{ show('vList'); mkRender(); };   // ما لم يُحفظ يبقى مسودة في الجهاز
+window.addEventListener('beforeunload',e=>{ if(mkDirty()){ e.preventDefault(); e.returnValue=''; } });
+
+(async function(){
+  const sp=$('splash'); let seen=false; try{ seen=sessionStorage.getItem('mdrMkSpl')==='1'; sessionStorage.setItem('mdrMkSpl','1'); }catch(e){}
+  const hide=()=>{ sp.classList.add('out'); setTimeout(()=>sp.remove(),450); };
+  const t0=Date.now(); const rt=lget(RKEY);
+  try{ fetch(API_URL).catch(()=>{}); }catch(e){}
+  if(rt){ try{ enter(await call('marksResume',rt)); }catch(e){ lset(RKEY,null); showLogin(''); } }
+  else showLogin('');
+  if(seen) sp.remove(); else setTimeout(hide,Math.max(0,1300-(Date.now()-t0)));
+})();
+</script>
+</body>
+</html>
