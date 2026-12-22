@@ -1125,8 +1125,19 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 
 /* ---- الدخول ---- */
 // طلب كلمة المرور عبر واتساب: رسالة جاهزة فيها الرقم المدني المكتوب
-$('pwReq').onclick=e=>{ const c=($('civil').value||'').replace(/\D/g,''); e.preventDefault();
-  window.open('https://wa.me/96896455323?text='+encodeURIComponent('السلام عليكم، أرجو تزويدي بكلمة المرور لبوابة المعلم.'+(c?'\nالرقم المدني: '+c:'')),'_blank'); };
+$('pwReq').onclick=async e=>{
+  e.preventDefault();
+  const b=$('pwReq'); if(b.dataset.busy) return;
+  const c=($('civil').value||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');
+  if(!c){ $('loginErr').textContent='اكتب رقمك المدني أولًا، ثم اضغط «طلب كلمة المرور».'; $('civil').focus(); return; }
+  $('loginErr').textContent=''; b.dataset.busy='1'; b.style.opacity='.6';
+  // الاسم المختصر (الأول والثاني والقبيلة) من الخادم؛ وإن لم يُعرف يكتبه المعلم
+  let nm=''; try{ nm=String(await rawCall('pwReqName',c)||''); }catch(err){}
+  delete b.dataset.busy; b.style.opacity='';
+  if(!nm){ nm=(prompt('اكتب اسمك (الاسم الأول والثاني والقبيلة):')||'').trim(); if(!nm) return; }
+  const url='https://wa.me/96896455323?text='+encodeURIComponent('السلام عليكم، أرجو تزويدي بكلمة المرور لبوابة المعلم.\nالاسم: '+nm+'\nالرقم المدني: '+c);
+  const w=window.open(url,'_blank'); if(!w) location.href=url;
+};
 async function doLogin(){
   $('loginErr').textContent=''; const b=$('loginBtn'); b.disabled=true; b.textContent='جارٍ التحقق…';
   try{
