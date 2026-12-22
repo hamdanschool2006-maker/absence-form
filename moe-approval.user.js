@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         فحص الرصد (الدرجات والعبارات الوصفية) — الاعتماد الداخلي
 // @namespace    hamdan-school
-// @version      2.5
+// @version      2.6
 // @updateURL    https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @downloadURL  https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @description  يفحص المواد في صفحة الاعتماد الداخلي لصف واحد أو لكل الصفوف، يعتمد المكتمل، ويعدّ الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية لكل شعبة (التقويم المستمر، امتحان نهاية الفصل، العبارات الوصفية)
@@ -103,7 +103,7 @@
   var SKEY = 'hmdBatchV1';
   var NOTE1 = 'الأرقام الحمراء: عدد الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية.';
   var NOTE2 = 'علامة ✓: الشعبة مكتملة (تم الرصد لجميع طلبتها).';
-  var LBL = { wait: ['—', '#999'], run: ['جارٍ الفحص…', AMBER], missing: ['', MISS], done: ['تم اعتمادها ✓', GREEN], already: ['تم اعتمادها ✓', GREEN], manual: ['تحتاج إجراء يدوي', AMBER], error: ['خطأ', MISS] };
+  var LBL = { wait: ['—', '#999'], run: ['جارٍ الفحص…', AMBER], missing: ['', MISS], done: ['تم اعتمادها ✓', GREEN], already: ['تم اعتمادها ✓', GREEN], manual: ['تحتاج إجراء يدوي', AMBER], error: ['خطأ', MISS], skip: ['لم تُحدَّد', '#999'] };
 
   function load() { try { return JSON.parse(sessionStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } }
   function save(st) { try { sessionStorage.setItem(SKEY, JSON.stringify(st)); } catch (e) {} }
@@ -153,6 +153,33 @@
       var pending = T(a) === 'اعتمد النتيجة' && a.getAttribute('Approved') !== '1';
       return { name: cells.length ? T(cells[0]) : 'مادة', arg: m ? m[1] : null, pending: pending, status: pending ? 'wait' : 'already', counts: {}, total: 0, msgs: [] };
     });
+  }
+
+  // ---------- اختيار المواد (منذ ٢٢/١٢/٢٠٢٦ بطلب المستخدم) ----------
+  // تُحفظ المواد غير المحددة (skip) بأسمائها، فالمادة غير الموجودة في القائمة (في صف آخر) تُفحص.
+  function pickedSkip() {
+    if (!P) return [];
+    return [].slice.call(P.querySelectorAll('.hs')).filter(function (c) { return !c.checked; }).map(function (c) { return norm(c.value); });
+  }
+  function applySkip(subjects, skip) {
+    if (!skip || !skip.length) return;
+    subjects.forEach(function (s) {
+      if (s.pending && s.status === 'wait' && skip.indexOf(norm(s.name)) > -1) { s.pending = false; s.status = 'skip'; }
+    });
+  }
+  function subjPicker() {
+    var subs = readSubjects();
+    if (!subs.length) return '<div style="margin:10px 0 4px;color:#777;font-size:13px">لتظهر المواد هنا: اختر الصف والاختبار في الصفحة واضغط «عرض»، ثم افتح «فحص الرصد».</div>';
+    var pend = subs.filter(function (x) { return x.pending; });
+    var h = '<div style="margin:12px 0 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>المواد التي تحتاج اعتمادًا (' + pend.length + '):</b>' +
+      (pend.length ? '<a href="#" id="hsAll" style="font-size:13px;color:' + RED + '">تحديد الكل</a><a href="#" id="hsNone" style="font-size:13px;color:' + RED + '">إلغاء التحديد</a>' : '') + '</div>';
+    if (!pend.length) h += '<div style="color:' + GREEN + ';font-weight:bold">كل مواد هذا الصف معتمدة ✓</div>';
+    h += '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px">' + sortSubj(subs.map(function (x) { return x.name; })).map(function (n, i) {
+      var x = subs.filter(function (y) { return y.name === n; })[0];
+      if (!x.pending) return '<span style="background:#eef6ef;border:1px solid #cfe5d3;border-radius:20px;padding:6px 14px;color:' + GREEN + ';font-size:13px">' + esc(n) + ' ✓ معتمدة</span>';
+      return '<label style="background:' + CREAM + ';border:1px solid ' + BD + ';border-radius:20px;padding:6px 14px;cursor:pointer"><input type="checkbox" class="hs" value="' + esc(n) + '" checked> ' + esc(n) + '</label>';
+    }).join('') + '</div>';
+    return h + '<div style="font-size:12px;color:#777">في «فحص كل الصفوف» تُطبَّق المواد غير المحددة على كل الصفوف، وأي مادة غير موجودة هنا تُفحص.</div>';
   }
 
   // ---------- talking to the server ----------
@@ -408,6 +435,7 @@
         rows.push({ label: shortGrade(e.grade), cells: cols.map(function (c) {
           var s = by[c]; if (!s) return { t: '—', c: '#bbb' };
           if (s.status === 'done' || s.status === 'already') return { t: 'معتمدة', c: GREEN, small: true };
+          if (s.status === 'skip') return { t: 'لم تُحدَّد', c: '#999', small: true };
           return { t: '!', c: AMBER };
         }) });
         return;
@@ -419,6 +447,7 @@
           if (s.status === 'done' || s.status === 'already') return { t: 'معتمدة', c: GREEN, small: true };
           if (s.status === 'missing') { var v = s.counts[k] || 0; tot[ci] += v; anyMiss = true; return v ? { t: String(v), c: MISS } : { t: '✓', c: GREEN }; }
           if (s.status === 'wait' || s.status === 'run') return { t: '…', c: '#999' };
+          if (s.status === 'skip') return { t: 'لم تُحدَّد', c: '#999', small: true };
           return { t: '!', c: AMBER };
         }) });
       });
@@ -485,6 +514,7 @@
           return '<label style="background:' + CREAM + ';border:1px solid ' + BD + ';border-radius:20px;padding:6px 14px;cursor:pointer"><input type="checkbox" class="hg" id="hg' + i + '" value="' + esc(g) + '" checked> ' + esc(g) + '</label>';
         }).join('') + '</div>';
       }
+      body += subjPicker();
     } else {
       body += pivotHtml(list);
       if (list.length) body += '<div style="margin-top:10px;font-size:13px;line-height:1.8"><b style="color:' + MISS + '">الأرقام الحمراء:</b> عدد الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية. <b style="color:' + GREEN + '">✓</b> الشعبة مكتملة. <b style="color:' + GREEN + '">معتمدة</b>: تم اعتماد المادة.</div>';
@@ -511,6 +541,8 @@
   function bind() {
     var b;
     if ((b = $('hgo1'))) b.onclick = startSingle;
+    if ((b = $('hsAll'))) b.onclick = function (e) { e.preventDefault(); [].forEach.call(P.querySelectorAll('.hs'), function (c) { c.checked = true; }); };
+    if ((b = $('hsNone'))) b.onclick = function (e) { e.preventDefault(); [].forEach.call(P.querySelectorAll('.hs'), function (c) { c.checked = false; }); };
     if ((b = $('hgoA'))) b.onclick = startBatch;
     if ((b = $('hstop'))) b.onclick = stopAll;
     if ((b = $('hres'))) b.onclick = resume;
@@ -562,16 +594,18 @@
   async function startSingle() {
     var subjects = readSubjects();
     if (!subjects.length) { alert('لا توجد مواد في الجدول.\nاختر الصف والاختبار واضغط «عرض» أولًا.'); return; }
+    applySkip(subjects, pickedSkip());
     var todo = subjects.filter(function (x) { return x.pending; });
+    if (!todo.length && subjects.some(function (x) { return x.status === 'skip'; })) { alert('لم تحدد أي مادة.'); return; }
     if (todo.length && !confirm('سيتم فحص ' + todo.length + ' مادة في الصف ' + sel('الصف') + '.\nالمواد المكتملة ستُعتمد تلقائيًا، وللناقصة سيُعدّ الطلبة لكل شعبة.\nستُفتح نافذة صغيرة للتقارير أثناء الفحص، لا تغلقها.\nمتابعة؟')) return;
     stopped = false; DIAG = []; rsave(null);
-    var entry = { grade: sel('الصف'), subjects: subjects };
+    var entry = { grade: sel('الصف'), subjects: subjects, skip: pickedSkip() };
     view = { results: [], current: entry, mode: 'single', progress: '', multi: false };
     ui();
     await runEntrySingle(entry);
   }
   async function runEntrySingle(entry) {
-    RL.save = function () { save({ active: true, paused: false, grades: [entry.grade], idx: 0, term: sel('الفصل الدراسي'), exam: sel('الاختبار'), phase: 'select', loads: 0, results: [], current: entry }); };
+    RL.save = function () { save({ active: true, paused: false, grades: [entry.grade], idx: 0, term: sel('الفصل الدراسي'), exam: sel('الاختبار'), phase: 'select', loads: 0, results: [], current: entry, skip: entry.skip || [] }); };
     RL.undo = clearState;
     try {
       await runSubjects(entry.subjects, function () { if (stopped) throw new Error('stopped'); view.progress = progressText(entry.grade, entry.subjects); ui(); });
@@ -594,7 +628,7 @@
     // open the report window now, while the click still counts as a user action
     try { rptWin = window.open('about:blank', WIN, 'width=520,height=420,left=0,top=0'); window.focus(); } catch (e) {}
     var shownNow = norm(sel('الصف')) === norm(grades[0]) && readSubjects().length > 0;
-    var st = { active: true, paused: false, grades: grades, idx: 0, term: term, exam: exam, phase: shownNow ? 'shown' : 'select', loads: 0, results: [], current: null };
+    var st = { active: true, paused: false, grades: grades, idx: 0, term: term, exam: exam, phase: shownNow ? 'shown' : 'select', loads: 0, results: [], current: null, skip: pickedSkip() };
     save(st); rsave(null);
     stopped = false; DIAG = [];
     drive();
@@ -667,6 +701,7 @@
         if (o && /^(missing|done|manual|error)$/.test(o.status)) { s.status = o.status; s.counts = o.counts; s.total = o.total; s.msgs = o.msgs; s.pending = true; }
       });
     }
+    applySkip(subjects, st.skip);
     var entry = { grade: g, subjects: subjects };
     st.current = entry; save(st);
     RL.save = function () { st.current = entry; st.phase = 'select'; st.loads = 0; save(st); };
