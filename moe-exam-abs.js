@@ -11,7 +11,7 @@
   if (window.top !== window.self) return;
   if (window.__hmExAbs) { window.__hmExAbs.show(); return; }
   var CFG = window.HM_MOE_CFG || {};
-  var API = CFG.api || 'https://script.google.com/macros/s/AKfycbz40K2J9UpT7Qc6E3Nfhywqs3LdnX9wAHUZ64fo-kbF1Rp9seJIJ-2TUpUJbjLZo1-duw/exec';
+  var API = CFG.api || 'https://script.google.com/macros/s/AKfycbypcbfpTOgvWsYWgVaOwmBcmT-gltaM8bt_kIJ4DYbxccvJkzZRjaY2gYIT1q2cg7jEnw/exec';
   var TOK = 'hmExTok';
   var GRADES = ['السابع', 'الثامن', 'التاسع', 'العاشر'];
   var AR = '٠١٢٣٤٥٦٧٨٩';

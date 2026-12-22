@@ -7,7 +7,7 @@
   if (window.__hmSv) { if (window.__hmSv.show) window.__hmSv.show(); return; }
   window.__hmSv = {};
   const SELF = (document.currentScript && document.currentScript.src || 'https://hamdanschool2006-maker.github.io/absence-form/moe-surveys.js').replace(/\?.*$/, '');
-  const API = 'https://script.google.com/macros/s/AKfycbz40K2J9UpT7Qc6E3Nfhywqs3LdnX9wAHUZ64fo-kbF1Rp9seJIJ-2TUpUJbjLZo1-duw/exec';
+  const API = 'https://script.google.com/macros/s/AKfycbypcbfpTOgvWsYWgVaOwmBcmT-gltaM8bt_kIJ4DYbxccvJkzZRjaY2gYIT1q2cg7jEnw/exec';
   /* التخزين في localStorage لموقع الوزارة: مشترك بين الصفحة ونافذة الاستمارة (نفس الموقع) */
   const GM_getValue = (k, d) => { try { const v = localStorage.getItem('hmSv|' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
   const GM_setValue = (k, v) => { try { localStorage.setItem('hmSv|' + k, JSON.stringify(v)); } catch (e) {} };

@@ -7,7 +7,7 @@
   /* إعدادات المدرسة: يمررها زر المدرسة في window.HM_MOE_CFG = { api, grades, name }.
      بدونها يعمل الزر على مدرسة الشيخ حمدان كما كان (الزر القديم المثبت لا يحتاج أي تغيير). */
   var CFG = window.HM_MOE_CFG || {};
-  var API = CFG.api || 'https://script.google.com/macros/s/AKfycbz40K2J9UpT7Qc6E3Nfhywqs3LdnX9wAHUZ64fo-kbF1Rp9seJIJ-2TUpUJbjLZo1-duw/exec';
+  var API = CFG.api || 'https://script.google.com/macros/s/AKfycbypcbfpTOgvWsYWgVaOwmBcmT-gltaM8bt_kIJ4DYbxccvJkzZRjaY2gYIT1q2cg7jEnw/exec';
   var TOK = CFG.api ? 'hmMoeTok_' + CFG.api.replace(/\W/g, '').slice(-12) : 'hmMoeTok';
   var SAVED_TXT = 'تم تسجيل الحضور والغياب';
   var GRADES = (CFG.grades && CFG.grades.length) ? CFG.grades : ['السابع', 'الثامن', 'التاسع', 'العاشر'];

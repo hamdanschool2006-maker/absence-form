@@ -8,7 +8,7 @@
   if (window.top !== window.self) return;                       // لا يعمل داخل الإطار المخفي الذي يفتحه هو نفسه
   if (window.__hmMarks) { window.__hmMarks.show(); return; }
   var CFG = window.HM_MOE_CFG || {};
-  var API = CFG.api || 'https://script.google.com/macros/s/AKfycbz40K2J9UpT7Qc6E3Nfhywqs3LdnX9wAHUZ64fo-kbF1Rp9seJIJ-2TUpUJbjLZo1-duw/exec';
+  var API = CFG.api || 'https://script.google.com/macros/s/AKfycbypcbfpTOgvWsYWgVaOwmBcmT-gltaM8bt_kIJ4DYbxccvJkzZRjaY2gYIT1q2cg7jEnw/exec';
   var TOK = 'hmMkTok' + (CFG.api ? '_' + CFG.api.replace(/\W/g, '').slice(-12) : '');
   var PEND = 'hmMkPending';
   var GRADES = (CFG.grades && CFG.grades.length) ? CFG.grades : ['السابع', 'الثامن', 'التاسع', 'العاشر'];
