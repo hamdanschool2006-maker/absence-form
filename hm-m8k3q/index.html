@@ -1680,8 +1680,10 @@ $('elImg').onclick=async()=>{
   try{
     try{ await document.fonts.load('800 40px Tajawal'); await document.fonts.load('700 20px Tajawal'); await document.fonts.load('400 20px Tajawal'); }catch(e){}
     const nSec=g=>{ const c=(S.classes||[]).find(c=>c.grade===g); return c?c.sections.length:0; };
-    const W=1080, M=36, SC=2, hdH=150, gH=96, rH=46, gap=22, rows=G0.reduce((n,G)=>n+Math.max(1,G.abs.length),0);
-    const H=Math.max(1350,hdH+90+G0.length*(gH+gap)+rows*rH+110);
+    const W=1080, M=36, SC=2, hdH=150, gH=96, gap=22, rows=G0.reduce((n,G)=>n+Math.max(1,G.abs.length),0);
+    // التقرير يملأ صورة 9:16: ارتفاع السطر يتمدد ليملأ المساحة (من ٤٦)، والطويل يُقسَّم على عدة صور
+    const PH=1920, fixedH=hdH+90+G0.length*(gH+gap+12)+70, rH=Math.max(46,(PH-fixedH)/rows), rz=Math.min(1.7,rH/46);
+    const H=Math.max(PH,fixedH+rows*rH);
     const cv=document.createElement('canvas'); cv.width=W*SC; cv.height=H*SC;
     const c=cv.getContext('2d'); c.scale(SC,SC); c.direction='rtl'; c.textBaseline='middle';
     const C={bg:'#f6efe3',card:'#ffffff',ink:'#2a2118',mu:'#7a6b57',mar:'#7a2630',line:'#eadfce',red:'#b3261e',chip:'#f8e3e1',gr:'#1d7a3a'};
@@ -1713,15 +1715,16 @@ $('elImg').onclick=async()=>{
       if(!L.length){ T('لم يغب أحد في الشعب المرصودة.',W-M-26,yy+rH/2,F(0,21),C.mu); }
       L.forEach((r,i)=>{
         c.fillStyle=C.line; c.fillRect(M+20,yy,W-2*M-40,1);
-        const sc='شعبة '+ar(r.sec); T(sc,W-M-26,yy+rH/2,F(2,22),C.mar);
-        const nx=W-M-140, nt=r.name+(r.note?'  ('+r.note+')':'');
-        T(nt,nx,yy+rH/2,fit(nt,nx-M-30,23,0),C.ink);
+        const sc='شعبة '+ar(r.sec); T(sc,W-M-26,yy+rH/2,F(2,Math.round(22*rz)),C.mar);
+        const nx=W-M-140*rz, nt=r.name+(r.note?'  ('+r.note+')':'');
+        T(nt,nx,yy+rH/2,fit(nt,nx-M-30,Math.round(23*rz),0),C.ink);
         yy+=rH;
       });
       y+=h+gap;
     });
-    T('من منصة المعلم — مدرسة الشيخ حمدان بن خميس اليوسفي',W/2,y+24,F(0,18),C.mu,'center');
-    const out=document.createElement('canvas'), Hc=Math.ceil((y+60)*SC); out.width=W*SC; out.height=Math.min(Hc,H*SC);
+    const fy=H===PH?PH-30:y+24;
+    T('من منصة المعلم — مدرسة الشيخ حمدان بن خميس اليوسفي',W/2,fy,F(0,18),C.mu,'center');
+    const out=document.createElement('canvas'), Hc=Math.ceil((fy+36)*SC); out.width=W*SC; out.height=Math.min(Hc,H*SC);
     out.getContext('2d').drawImage(cv,0,0);
     const pgs=to916(out,C.bg);
     const nm='ExamAbsence'+(f.date?'-D'+f.date.slice(5).replace('-',''):'')+(f.grade?'-G'+(EL_G.indexOf(f.grade)+7):'')+(f.section?'-S'+f.section:'');
@@ -2444,14 +2447,14 @@ async function apImage(ex){
     T('الصفوف السابع والثامن والتاسع والعاشر — '+termN,W-M,164,F(1,24),C.ink,'right');
     T('مدرسة الشيخ حمدان بن خميس اليوسفي (٧-١٠) صباحي — من منصة المعلم',W-M,194,F(0,16),C.mu,'right');
     // الجدول
-    const top=214, hdH=70, legH=250, nR=RW.length+2, rowH=Math.max(22,Math.min(42,Math.floor((H-top-hdH-legH)/nR)));
+    const top=214, hdH=70, legH=250, nR=RW.length+2, rowH=Math.max(22,(H-top-hdH-legH)/nR);
     const lw=104, cw=(W-2*M-lw)/SB.length, xr=j=>W-M-lw-j*cw;   // حد العمود j من اليمين
     c.fillStyle=C.hd; c.fillRect(M,top,W-2*M,hdH);
     T('الصف / الشعبة',W-M-lw/2,top+hdH/2,F(1,15),'#fff');
     SB.forEach((sb,j)=>{ const wd=sb.split(' '), cx=xr(j)-cw/2;
-      if(wd.length>1){ T(wd[0],cx,top+hdH/2-11,fit(wd[0],cw-6,15,1),'#fff'); T(wd.slice(1).join(' '),cx,top+hdH/2+12,fit(wd.slice(1).join(' '),cw-6,15,1),'#fff'); }
-      else T(sb,cx,top+hdH/2,fit(sb,cw-6,15,1),'#fff'); });
-    let y=top+hdH; const fz=Math.min(17,rowH*0.5);
+      if(wd.length>1){ T(wd[0],cx,top+hdH/2-12,fit(wd[0],cw-6,18,1),'#fff'); T(wd.slice(1).join(' '),cx,top+hdH/2+13,fit(wd.slice(1).join(' '),cw-6,18,1),'#fff'); }
+      else T(sb,cx,top+hdH/2,fit(sb,cw-6,18,1),'#fff'); });
+    let y=top+hdH; const fz=Math.round(Math.min(26,rowH*0.5));
     const tot={S:{},M:{},need:{}};
     RW.forEach((r,i)=>{
       if(i&&RW[i-1][0]!==r[0]){ c.fillStyle=C.mar; c.fillRect(M,y-1.5,W-2*M,3); }
@@ -2460,7 +2463,7 @@ async function apImage(ex){
       SB.forEach((sb,j)=>{ const v=cell[r[0]+'|'+r[1]+'|'+sb], cx=xr(j)-cw/2;
         if(!v){ T('—',cx,y+rowH/2,F(0,fz),C.na); return; }
         tot.need[sb]=(tot.need[sb]||0)+1;
-        if(v==='M'){ tot.M[sb]=(tot.M[sb]||0)+1; tot.S[sb]=(tot.S[sb]||0)+1; T('منقولة',cx,y+rowH/2,fit('منقولة',cw-6,Math.min(15,fz),1),C.gr); }
+        if(v==='M'){ tot.M[sb]=(tot.M[sb]||0)+1; tot.S[sb]=(tot.S[sb]||0)+1; T('منقولة',cx,y+rowH/2,fit('منقولة',cw-6,Math.min(20,fz),1),C.gr); }
         else if(v==='S'){ tot.S[sb]=(tot.S[sb]||0)+1; mk('ok',cx,y+rowH/2,fz+4,C.gr); }
         else mk('no',cx,y+rowH/2,fz+4,C.red); });
       c.fillStyle=C.line; c.fillRect(M,y+rowH-1,W-2*M,1);
@@ -2471,14 +2474,14 @@ async function apImage(ex){
     [['رُصدت','S'],['نُقلت','M']].forEach(([lb,k])=>{
       c.fillStyle='#f3e2df'; c.fillRect(M,y+1,W-2*M,rowH-1);
       T(lb,W-M-10,y+rowH/2,F(2,fz),C.mar,'right');
-      SB.forEach((sb,j)=>{ const n=tot[k][sb]||0, d=tot.need[sb]||0; { const tx=ar(n)+' من '+ar(d); T(tx,xr(j)-cw/2,y+rowH/2,fit(tx,cw-6,Math.min(16,fz),1),n===d&&d?C.gr:C.mar); } });
+      SB.forEach((sb,j)=>{ const n=tot[k][sb]||0, d=tot.need[sb]||0; { const tx=ar(n)+' من '+ar(d); T(tx,xr(j)-cw/2,y+rowH/2,fit(tx,cw-6,Math.min(20,fz),1),n===d&&d?C.gr:C.mar); } });
       c.fillStyle=C.line; c.fillRect(M,y+rowH-1,W-2*M,1); y+=rowH;
     });
     // خطوط الأعمدة والإطار
     c.fillStyle=C.line; for(let j=0;j<=SB.length;j++) c.fillRect(xr(j)-0.5,top+hdH,1,y-top-hdH);
     c.strokeStyle='#cdbba3'; c.lineWidth=1; c.strokeRect(M+.5,top+.5,W-2*M-1,y-top-1);
     // مفتاح الرموز والملاحظة
-    let ly=y+34;
+    let ly=Math.max(y+34,H-legH+40);
     const leg=[['منقولة',C.gr,'رُصدت ونُقلت إلى البوابة التعليمية.'],['✔',C.gr,'رُصدت وحُفظت في منصة المعلم، ولم تُنقل بعد.'],['✗',C.red,'لم تُرصد بعد.'],['—',C.na,'المادة لا تُدرَّس لهذه الشعبة أو ليس لها هذا الاختبار.'],['رُصدت / نُقلت',C.mar,'آخر سطرين: عدد الشعب التي رُصدت أو نُقلت من عدد شعب المادة.']];
     leg.forEach(([k,col,tx])=>{ c.font=F(1,19); const kw=(k==='✔'||k==='✗')?22:c.measureText(k).width; if(k==='✔') mk('ok',W-M-11,ly,22,col); else if(k==='✗') mk('no',W-M-11,ly,22,col); else T(k,W-M,ly,F(1,19),col,'right'); T(': '+tx,W-M-kw-4,ly,F(0,18),C.ink,'right'); ly+=32; });
     c.fillStyle='#fdf1e3'; const nt='ملاحظة: إذا نُقلت درجات الشعبة إلى البوابة التعليمية فلا يمكن تعديلها في منصة المعلم.';

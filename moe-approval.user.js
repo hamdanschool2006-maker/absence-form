@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         فحص الرصد (الدرجات والعبارات الوصفية) — الاعتماد الداخلي
 // @namespace    hamdan-school
-// @version      2.9
+// @version      3.0
 // @updateURL    https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @downloadURL  https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @description  يفحص المواد في صفحة الاعتماد الداخلي لصف واحد أو لكل الصفوف، يعتمد المكتمل، ويعدّ الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية لكل شعبة (التقويم المستمر، امتحان نهاية الفصل، العبارات الوصفية)
@@ -771,84 +771,92 @@
     return out.join('\n');
   }
 
+  /* صورة الإحصائية: كل صفحة ١٠٨٠×١٩٢٠ (9:16) يملؤها الجدول من الحافة إلى الحافة؛ الأعمدة متساوية وارتفاع الصفوف
+     يُوزَّع على المساحة كلها. الإحصائية الطويلة جدًا (صفوف أقصر من MINR) تُقسَّم على عدة صور عند تغيّر الصف. */
   function makeImage() {
     var entries = view.results;
     if (!entries.length) { alert('لا توجد نتائج بعد.'); return; }
     var p = pivot(entries);
-    var S = 2, PAD = 28, ROWH = 36, LABW = 110, HDRH = 64;
-    var COLW = Math.max(78, Math.min(118, Math.floor(1000 / Math.max(p.cols.length, 1))));
-    var tableW = LABW + COLW * p.cols.length, W = Math.max(tableW + PAD * 2, 760);
-    var HEAD = 128;
+    var S = 2, W = 1080, H = 1920, PAD = 22, T0 = 214, HDRH = 112, MINR = 30, FF = ' Tahoma, Arial';
     var notes = [[NOTE1, MISS], [NOTE2, GREEN], [NOTE3, GREEN]];
-    var H = HEAD + HDRH + ROWH * (p.rows.length + (p.tot ? 1 : 0)) + 26 + notes.length * 28 + (p.problems.length ? 30 + p.problems.length * 24 : 0) + 20;
-    var cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
-    var c = cv.getContext('2d'); c.scale(S, S); c.direction = 'rtl'; c.textBaseline = 'middle';
-    c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
-    c.fillStyle = RED; c.fillRect(0, 0, W, 58);
-    c.fillStyle = '#fff'; c.textAlign = 'right'; c.font = 'bold 22px Tahoma, Arial';
-    c.fillText('إحصائية الرصد — ' + sel('الاختبار'), W - PAD, 29);
-    c.textAlign = 'left'; c.font = '14px Tahoma, Arial';
-    var dt = new Date(); c.fillText(dt.getDate() + '/' + (dt.getMonth() + 1) + '/' + dt.getFullYear(), PAD, 29);
-    c.textAlign = 'right'; c.fillStyle = '#222'; c.font = 'bold 21px Tahoma, Arial';
+    var footH = 26 + notes.length * 40 + (p.problems.length ? 40 + p.problems.length * 32 : 0) + 14;
+    var TB = H - footH, avail = TB - T0 - HDRH;
     var grades = entries.map(function (e) { return e.grade; });
-    c.fillText((grades.length === 1 ? 'الصف ' + grades[0] : 'الصفوف ' + grades.join(' و')) + ' — ' + sel('الفصل الدراسي') + ' — ' + sel('الاختبار'), W - PAD, 84);
-    c.fillStyle = '#666'; c.font = '14px Tahoma, Arial';
-    c.fillText(sel('المدرسة'), W - PAD, 111);
-
-    var right = W - PAD, y = HEAD;
-    function box(xR, w, h, bg) {
-      c.fillStyle = bg; c.fillRect(xR - w, y, w, h);
-      c.strokeStyle = BD; c.lineWidth = 1; c.strokeRect(xR - w + 0.5, y + 0.5, w, h);
+    var n = Math.max(p.cols.length, 1), full = W - 2 * PAD;
+    var LABW = Math.round(Math.max(120, Math.min(210, full / (n + 1) * 1.15))), COLW = (full - LABW) / n;
+    // تقسيم الصفوف على الصفحات (يُفضَّل القطع عند تغيّر الصف)
+    var pages = [], rows = p.rows, i0 = 0;
+    while (i0 < rows.length || !pages.length) {
+      var room = Math.floor(avail / MINR), left = rows.length - i0;
+      if (left + (p.tot ? 1 : 0) <= room) { pages.push(rows.slice(i0)); break; }
+      var end = i0 + room;
+      for (var k = end; k > i0 + room * 0.6; k--) { if (rows[k - 1].label.split(' ')[0] !== rows[k].label.split(' ')[0]) { end = k; break; } }
+      pages.push(rows.slice(i0, end)); i0 = end;
     }
-    function text(t, xC, yC, color, font, align) { c.fillStyle = color; c.font = font; c.textAlign = align || 'center'; c.fillText(t, xC, yC); }
-    function wrap(t, maxW, font) {
-      c.font = font; if (c.measureText(t).width <= maxW) return [t];
-      var w = t.split(' '), best = [t], bestD = 1e9;
-      for (var i = 1; i < w.length; i++) {
-        var a = w.slice(0, i).join(' '), b = w.slice(i).join(' ');
-        var d = Math.max(c.measureText(a).width, c.measureText(b).width);
-        if (d < bestD) { bestD = d; best = [a, b]; }
+    function draw(pr, last, pi) {
+      var cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
+      var c = cv.getContext('2d'); c.scale(S, S); c.direction = 'rtl'; c.textBaseline = 'middle';
+      function text(t, x, y, color, font, align) { c.fillStyle = color; c.font = font; c.textAlign = align || 'center'; c.fillText(t, x, y); }
+      function fit(t, maxW, size, bold, min) { var z = size; c.font = (bold ? 'bold ' : '') + z + 'px' + FF; while (z > (min || 9) && c.measureText(t).width > maxW) { z--; c.font = (bold ? 'bold ' : '') + z + 'px' + FF; } return c.font; }
+      function lines(t, maxW, maxH) {   // عنوان العمود: حتى ٣ أسطر بأكبر خط يتسع
+        var w = t.split(' ');
+        for (var z = 22; z >= 10; z--) {
+          c.font = 'bold ' + z + 'px' + FF; var out = [], cur = '';
+          w.forEach(function (x) { var t2 = cur ? cur + ' ' + x : x; if (cur && c.measureText(t2).width > maxW) { out.push(cur); cur = x; } else cur = t2; });
+          out.push(cur);
+          if (out.length <= 3 && out.length * z * 1.2 <= maxH && out.every(function (l) { return c.measureText(l).width <= maxW; })) return { l: out, z: z };
+        }
+        return { l: [t], z: 10 };
       }
-      return best;
-    }
-    // header
-    box(right, LABW, HDRH, RED); text('الصف / الشعبة', right - LABW / 2, y + HDRH / 2, '#fff', 'bold 13px Tahoma, Arial');
-    p.cols.forEach(function (name, i) {
-      var xR = right - LABW - COLW * i; box(xR, COLW, HDRH, RED);
-      var f = 'bold 13px Tahoma, Arial', lines = wrap(name, COLW - 10, f);
-      lines.forEach(function (ln, j) { text(ln, xR - COLW / 2, y + HDRH / 2 + (j - (lines.length - 1) / 2) * 18, '#fff', f); });
-    });
-    y += HDRH;
-    var prevG = null;
-    p.rows.forEach(function (r) {
-      var g = r.label.split(' ')[0];
-      box(right, LABW, ROWH, CREAM); text(r.label, right - 10, y + ROWH / 2, '#222', 'bold 14px Tahoma, Arial', 'right');
-      r.cells.forEach(function (cl, i) {
-        var xR = right - LABW - COLW * i; box(xR, COLW, ROWH, '#fff');
-        text(cl.t, xR - COLW / 2, y + ROWH / 2, cl.c, (cl.small ? 'bold 12px' : 'bold 15px') + ' Tahoma, Arial');
+      function cell(xR, y, w, h, bg) { c.fillStyle = bg; c.fillRect(xR - w, y, w, h); c.strokeStyle = BD; c.lineWidth = 1; c.strokeRect(xR - w + 0.5, y + 0.5, w, h); }
+      c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
+      c.fillStyle = RED; c.fillRect(0, 0, W, 96);
+      text('إحصائية الرصد — ' + sel('الاختبار'), W - PAD, 48, '#fff', fit('إحصائية الرصد — ' + sel('الاختبار'), W - 2 * PAD - 170, 36, true), 'right');
+      var dt = new Date(); text(dt.getDate() + '/' + (dt.getMonth() + 1) + '/' + dt.getFullYear() + (pages.length > 1 ? '  (' + (pi + 1) + '/' + pages.length + ')' : ''), PAD, 48, '#fff', '20px' + FF, 'left');
+      var sub = (grades.length === 1 ? 'الصف ' + grades[0] : 'الصفوف ' + grades.join(' و')) + ' — ' + sel('الفصل الدراسي') + ' — ' + sel('الاختبار');
+      text(sub, W - PAD, 140, '#222', fit(sub, full, 28, true), 'right');
+      text(sel('المدرسة'), W - PAD, 182, '#666', fit(sel('المدرسة'), full, 20, false), 'right');
+      var nr = pr.length + (last && p.tot ? 1 : 0), RH = avail / Math.max(nr, 1), right = W - PAD, y = T0;
+      var fN = 'bold ' + Math.round(Math.min(RH * 0.5, COLW * 0.42, 32)) + 'px' + FF;
+      var fL = fit('عاشر 15', LABW - 18, Math.round(Math.min(RH * 0.48, 28)), true);
+      var fS = fit('معتمدة', COLW - 8, Math.round(Math.min(RH * 0.4, 22)), true, 8);
+      // الترويسة
+      cell(right, y, LABW, HDRH, RED); text('الصف / الشعبة', right - LABW / 2, y + HDRH / 2, '#fff', fit('الصف / الشعبة', LABW - 12, 20, true));
+      p.cols.forEach(function (name, i) {
+        var xR = right - LABW - COLW * i; cell(xR, y, COLW, HDRH, RED);
+        var L = lines(name, COLW - 8, HDRH - 12);
+        L.l.forEach(function (ln, j) { text(ln, xR - COLW / 2, y + HDRH / 2 + (j - (L.l.length - 1) / 2) * L.z * 1.2, '#fff', 'bold ' + L.z + 'px' + FF); });
       });
-      if (prevG !== null && g !== prevG) { c.fillStyle = RED; c.fillRect(right - tableW, y - 1.5, tableW, 3); }
-      prevG = g;
-      y += ROWH;
-    });
-    if (p.tot) {
-      box(right, LABW, ROWH, CREAM); text('المجموع', right - 10, y + ROWH / 2, '#222', 'bold 14px Tahoma, Arial', 'right');
-      p.tot.forEach(function (v, i) { var xR = right - LABW - COLW * i; box(xR, COLW, ROWH, CREAM); text(String(v), xR - COLW / 2, y + ROWH / 2, '#222', 'bold 15px Tahoma, Arial'); });
-      y += ROWH;
+      y += HDRH;
+      var prevG = null;
+      pr.forEach(function (r) {
+        var g = r.label.split(' ')[0];
+        cell(right, y, LABW, RH, CREAM); text(r.label, right - 12, y + RH / 2, '#222', fL, 'right');
+        r.cells.forEach(function (cl, i) { var xR = right - LABW - COLW * i; cell(xR, y, COLW, RH, '#fff'); text(cl.t, xR - COLW / 2, y + RH / 2, cl.c, cl.small ? fS : fN); });
+        if (prevG !== null && g !== prevG) { c.fillStyle = RED; c.fillRect(PAD, y - 1.5, full, 3); }
+        prevG = g; y += RH;
+      });
+      if (last && p.tot) {
+        cell(right, y, LABW, RH, CREAM); text('المجموع', right - 12, y + RH / 2, '#222', fL, 'right');
+        p.tot.forEach(function (v, i) { var xR = right - LABW - COLW * i; cell(xR, y, COLW, RH, CREAM); text(String(v), xR - COLW / 2, y + RH / 2, '#222', fN); });
+        y += RH;
+      }
+      c.strokeStyle = RED; c.lineWidth = 2; c.strokeRect(PAD, T0, full, y - T0);
+      y = TB + 32;
+      notes.forEach(function (nt) { text(nt[0], W - PAD, y, nt[1], fit(nt[0], full, 22, true), 'right'); y += 40; });
+      if (p.problems.length) {
+        y += 6; text('تحتاج متابعة:', W - PAD, y, AMBER, 'bold 22px' + FF, 'right'); y += 34;
+        p.problems.forEach(function (t) { text(t, W - PAD, y, AMBER, fit(t, full, 20, false), 'right'); y += 32; });
+      }
+      return cv;
     }
-    y += 26;
-    notes.forEach(function (n) { text(n[0], W - PAD, y, n[1], 'bold 15px Tahoma, Arial', 'right'); y += 28; });
-    if (p.problems.length) {
-      y += 6; text('تحتاج متابعة:', W - PAD, y, AMBER, 'bold 15px Tahoma, Arial', 'right'); y += 24;
-      p.problems.forEach(function (t) { text(t, W - PAD, y, AMBER, '14px Tahoma, Arial', 'right'); y += 24; });
-    }
-    var pgs = to916(cv, '#ffffff'), base = 'إحصائية الرصد - ' + sel('الاختبار') + ' - ' + (grades.length === 1 ? grades[0] : 'جميع الصفوف');
-    pgs.forEach(function (pg, i) {
+    var base = 'إحصائية الرصد - ' + sel('الاختبار') + ' - ' + (grades.length === 1 ? grades[0] : 'جميع الصفوف');
+    pages.forEach(function (pr, i) {
       setTimeout(function () {
-        pg.toBlob(function (b) {
+        draw(pr, i === pages.length - 1, i).toBlob(function (b) {
           var a = document.createElement('a');
           a.href = URL.createObjectURL(b);
-          a.download = base + (pgs.length > 1 ? ' (' + (i + 1) + ')' : '') + '.png';
+          a.download = base + (pages.length > 1 ? ' (' + (i + 1) + ')' : '') + '.png';
           document.body.appendChild(a); a.click(); a.remove();
         }, 'image/png');
       }, i * 700);
