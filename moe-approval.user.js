@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         فحص الرصد (الدرجات والعبارات الوصفية) — الاعتماد الداخلي
 // @namespace    hamdan-school
-// @version      3.0
+// @version      3.1
 // @updateURL    https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @downloadURL  https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @description  يفحص المواد في صفحة الاعتماد الداخلي لصف واحد أو لكل الصفوف، يعتمد المكتمل، ويعدّ الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية لكل شعبة (التقويم المستمر، امتحان نهاية الفصل، العبارات الوصفية)
@@ -798,9 +798,9 @@
       var c = cv.getContext('2d'); c.scale(S, S); c.direction = 'rtl'; c.textBaseline = 'middle';
       function text(t, x, y, color, font, align) { c.fillStyle = color; c.font = font; c.textAlign = align || 'center'; c.fillText(t, x, y); }
       function fit(t, maxW, size, bold, min) { var z = size; c.font = (bold ? 'bold ' : '') + z + 'px' + FF; while (z > (min || 9) && c.measureText(t).width > maxW) { z--; c.font = (bold ? 'bold ' : '') + z + 'px' + FF; } return c.font; }
-      function lines(t, maxW, maxH) {   // عنوان العمود: حتى ٣ أسطر بأكبر خط يتسع
+      function lines(t, maxW, maxH, top) {   // عنوان العمود: حتى ٣ أسطر بأكبر خط يتسع (top: أكبر خط مسموح)
         var w = t.split(' ');
-        for (var z = 22; z >= 10; z--) {
+        for (var z = top || 22; z >= 10; z--) {
           c.font = 'bold ' + z + 'px' + FF; var out = [], cur = '';
           w.forEach(function (x) { var t2 = cur ? cur + ' ' + x : x; if (cur && c.measureText(t2).width > maxW) { out.push(cur); cur = x; } else cur = t2; });
           out.push(cur);
@@ -822,9 +822,11 @@
       var fS = fit('معتمدة', COLW - 8, Math.round(Math.min(RH * 0.4, 22)), true, 8);
       // الترويسة
       cell(right, y, LABW, HDRH, RED); text('الصف / الشعبة', right - LABW / 2, y + HDRH / 2, '#fff', fit('الصف / الشعبة', LABW - 12, 20, true));
+      // خط واحد لكل عناوين الأعمدة: أصغر خط يتسع فيه أطول عنوان
+      var HZ = Math.min.apply(null, p.cols.map(function (nm) { return lines(nm, COLW - 8, HDRH - 12).z; }));
       p.cols.forEach(function (name, i) {
         var xR = right - LABW - COLW * i; cell(xR, y, COLW, HDRH, RED);
-        var L = lines(name, COLW - 8, HDRH - 12);
+        var L = lines(name, COLW - 8, HDRH - 12, HZ);
         L.l.forEach(function (ln, j) { text(ln, xR - COLW / 2, y + HDRH / 2 + (j - (L.l.length - 1) / 2) * L.z * 1.2, '#fff', 'bold ' + L.z + 'px' + FF); });
       });
       y += HDRH;
