@@ -1,12 +1,14 @@
 // ==UserScript==
 // @name         مَدار — سكربتات البوابة التعليمية (الخمسة في واحد)
 // @namespace    https://hamdanschool2006-maker.github.io/absence-form/
-// @version      1.0
-// @description  يجمع سكربتات منصة المعلم الخمسة: الغياب اليومي، ورصد الدرجات، وغياب الامتحانات، والاستبانات، وفحص الاعتماد الداخلي. كل جزء يعمل في صفحته فقط.
+// @version      1.1
+// @description  يجمع سكربتات منصة المعلم الخمسة: الغياب اليومي، ورصد الدرجات، وغياب الامتحانات، والاستبانات، وفحص الاعتماد الداخلي، ومساعد «إدارة كلمة المرور». كل جزء يعمل في صفحته فقط.
 // @updateURL    https://hamdanschool2006-maker.github.io/absence-form/madar-moe.user.js
 // @downloadURL  https://hamdanschool2006-maker.github.io/absence-form/madar-moe.user.js
 // @match        https://moe.gov.om/SMS/*
 // @match        https://*.moe.gov.om/SMS/*
+// @match        https://moe.gov.om/Portal/managepassword/*
+// @match        https://*.moe.gov.om/Portal/managepassword/*
 // @match        http://re.moe.gov.om/ReportEngine/*
 // @match        https://re.moe.gov.om/ReportEngine/*
 // @match        http://Re.moe.gov.om/ReportEngine/*
@@ -47,6 +49,82 @@
 
   // ٤) الاستبانات ← صفحة الاستبانات ونوافذها (الاستمارة والرسائل)، وداخل إطاراتها
   if (/\/SMS\//i.test(P) && (/Questionaire|Messages\.aspx/i.test(P) || !TOP)) load('moe-surveys.js');
+
+  // ٦) مساعد «إدارة كلمة المرور»: يبحث بالرقم المدني ويحدد الموظف، ثم يضغط المستخدم «تغيير كلمة المرور» بنفسه
+  if (/\/Portal\/managepassword\/manage\.aspx/i.test(P) && TOP) (function () {
+    var KEY = 'mdrPwQ';
+    function st() { try { return JSON.parse(sessionStorage.getItem(KEY)) || { q: [], i: 0 }; } catch (e) { return { q: [], i: 0 }; } }
+    function save(o) { sessionStorage.setItem(KEY, JSON.stringify(o)); }
+    function txt(e) { return (e.textContent || e.value || '').replace(/\s+/g, ' ').trim(); }
+    function byLabel(lb) {   // حقل النص المجاور لعنوان مثل «الرقم المدني»
+      var tds = document.querySelectorAll('td,th,span,label');
+      for (var k = 0; k < tds.length; k++) {
+        if (txt(tds[k]) !== lb) continue;
+        var c = tds[k].closest('td,th') || tds[k], n = c.nextElementSibling;
+        while (n) { var inp = n.querySelector('input[type=text],input:not([type])'); if (inp) return inp; n = n.nextElementSibling; }
+      }
+      return document.querySelector('input[id*="Civil" i],input[id*="NID" i]');
+    }
+    function btn(label) {
+      var all = document.querySelectorAll('input[type=submit],input[type=button],button,a');
+      for (var k = 0; k < all.length; k++) if (txt(all[k]) === label) return all[k];
+      return null;
+    }
+    function rowOf(cid) {
+      var tds = document.querySelectorAll('td');
+      for (var k = 0; k < tds.length; k++) if (txt(tds[k]) === cid) return tds[k].closest('tr');
+      return null;
+    }
+    var box = document.createElement('div');
+    box.style.cssText = 'position:fixed;bottom:18px;left:18px;z-index:2147483646;width:310px;background:#fff;border:2px solid #7a1c22;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.25);font:14px Tahoma,Arial;direction:rtl;color:#222;overflow:hidden';
+    box.innerHTML = '<div style="background:#7a1c22;color:#fff;padding:9px 12px;font-weight:bold;display:flex;justify-content:space-between"><span>مَدار — تفعيل الحسابات</span><span id="mdrPwX" style="cursor:pointer">—</span></div>' +
+      '<div id="mdrPwB" style="padding:10px 12px"><div style="margin-bottom:6px">الأرقام المدنية (رقم في كل سطر):</div>' +
+      '<textarea id="mdrPwT" rows="4" style="width:100%;box-sizing:border-box;border:1px solid #ccc;border-radius:8px;padding:6px;font:14px Tahoma;direction:ltr"></textarea>' +
+      '<div style="display:flex;gap:6px;margin-top:8px"><button id="mdrPwGo" type="button" style="flex:1;background:#7a1c22;color:#fff;border:0;border-radius:8px;padding:8px;font-weight:bold;cursor:pointer">ابدأ</button>' +
+      '<button id="mdrPwN" type="button" style="flex:1;background:#e0bd6a;border:0;border-radius:8px;padding:8px;font-weight:bold;cursor:pointer">التالي ←</button></div>' +
+      '<div id="mdrPwS" style="margin-top:8px;line-height:1.7"></div></div>';
+    document.body.appendChild(box);
+    var $ = function (id) { return document.getElementById(id); };
+    $('mdrPwX').onclick = function () { var b = $('mdrPwB'); b.style.display = b.style.display === 'none' ? '' : 'none'; };
+    function msg(h) { $('mdrPwS').innerHTML = h; }
+    function search() {
+      var o = st(), cid = o.q[o.i];
+      if (!cid) { msg('✔ انتهت القائمة.'); sessionStorage.removeItem(KEY); return; }
+      var r = rowOf(cid);
+      if (r) return pick(r, o);
+      var inp = byLabel('الرقم المدني'), b = btn('بحث');
+      if (!inp || !b) { msg('<b style="color:#b3261e">لم أجد حقل الرقم المدني أو زر «بحث» في الصفحة.</b>'); return; }
+      ['الاسم بالعربية', 'الاسم بالإنجليزية', 'رقم ملف الموظف', 'إسم المستخدم'].forEach(function (l) { var x = byLabel(l); if (x && x !== inp) x.value = ''; });
+      inp.value = cid; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+      o.searched = cid; save(o);
+      msg('(' + (o.i + 1) + '/' + o.q.length + ') جارٍ البحث عن ' + cid + ' …');
+      b.click();
+      var t0 = Date.now(), iv = setInterval(function () {   // إن كان البحث دون إعادة تحميل الصفحة
+        var rr = rowOf(cid);
+        if (rr) { clearInterval(iv); pick(rr, st()); }
+        else if (Date.now() - t0 > 15000) { clearInterval(iv); msg('<b style="color:#b3261e">لم يظهر موظف بالرقم ' + cid + '.</b> اضغط «التالي».'); }
+      }, 500);
+    }
+    function pick(r, o) {
+      var cid = o.q[o.i];
+      [].forEach.call(document.querySelectorAll('tr input[type=checkbox]'), function (c) { if (c.checked && !r.contains(c)) c.click(); });
+      var cb = r.querySelector('input[type=checkbox]');
+      if (cb && !cb.checked) cb.click();
+      r.style.outline = '3px solid #e0bd6a';
+      var name = '';
+      [].forEach.call(r.querySelectorAll('td'), function (td) { var t = txt(td); if (t.length > name.length && !/^\w+$/.test(t)) name = t; });
+      msg('(' + (o.i + 1) + '/' + o.q.length + ') ✔ <b>' + name + '</b><br>حُدّد الموظف. اضغط زر <b>«تغيير كلمة المرور»</b> في الصفحة، ثم ارجع واضغط «التالي».');
+      var cb2 = btn('تغيير كلمة المرور'); if (cb2) { cb2.style.outline = '3px solid #e0bd6a'; cb2.scrollIntoView({ block: 'center' }); }
+    }
+    $('mdrPwGo').onclick = function () {
+      var q = ($('mdrPwT').value.match(/\d{5,}/g) || []);
+      if (!q.length) { msg('اكتب رقمًا مدنيًا واحدًا على الأقل.'); return; }
+      save({ q: q, i: 0 }); search();
+    };
+    $('mdrPwN').onclick = function () { var o = st(); if (!o.q.length) return; o.i++; save(o); search(); };
+    var o0 = st();
+    if (o0.q.length) { $('mdrPwT').value = o0.q.join('\n'); if (o0.searched === o0.q[o0.i]) { var r0 = rowOf(o0.q[o0.i]); if (r0) pick(r0, o0); else msg('(' + (o0.i + 1) + '/' + o0.q.length + ') اضغط «التالي» للرقم التالي، أو «ابدأ» من جديد.'); } }
+  })();
 
   // ٥) فحص الرصد — الاعتماد الداخلي (ونافذة التقارير re.moe.gov.om)
   if (/SchoolInternalApproval\.aspx/i.test(P) || /re\.moe\.gov\.om$/i.test(location.hostname)) {
