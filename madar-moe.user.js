@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         مَدار — سكربتات البوابة التعليمية (الخمسة في واحد)
 // @namespace    https://hamdanschool2006-maker.github.io/absence-form/
-// @version      1.2
+// @version      1.3
 // @description  يجمع سكربتات منصة المعلم الخمسة: الغياب اليومي، ورصد الدرجات، وغياب الامتحانات، والاستبانات، وفحص الاعتماد الداخلي، ومساعد «إدارة كلمة المرور»، وتنزيل كشوفات مراجعة الدرجات. كل جزء يعمل في صفحته فقط.
 // @updateURL    https://hamdanschool2006-maker.github.io/absence-form/madar-moe.user.js
 // @downloadURL  https://hamdanschool2006-maker.github.io/absence-form/madar-moe.user.js
@@ -1529,7 +1529,8 @@
     var TB = H - footH, avail = TB - T0 - HDRH;
     var grades = entries.map(function (e) { return e.grade; });
     var n = Math.max(p.cols.length, 1), full = W - 2 * PAD;
-    var LABW = Math.round(Math.max(120, Math.min(210, full / (n + 1) * 1.15))), COLW = (full - LABW) / n;
+    var LABW = Math.round(Math.max(n > 12 ? 96 : 120, Math.min(210, full / (n + 1) * 1.15))), COLW = (full - LABW) / n;
+    if (n > 12) { HDRH = 132; avail = TB - T0 - HDRH; }   // أعمدة كثيرة ضيقة: ترويسة أعلى ليتسع اسم المادة في سطرين
     // تقسيم الصفوف على الصفحات (يُفضَّل القطع عند تغيّر الصف)
     var pages = [], rows = p.rows, i0 = 0;
     while (i0 < rows.length || !pages.length) {
@@ -1544,15 +1545,13 @@
       var c = cv.getContext('2d'); c.scale(S, S); c.direction = 'rtl'; c.textBaseline = 'middle';
       function text(t, x, y, color, font, align) { c.fillStyle = color; c.font = font; c.textAlign = align || 'center'; c.fillText(t, x, y); }
       function fit(t, maxW, size, bold, min) { var z = size; c.font = (bold ? 'bold ' : '') + z + 'px' + FF; while (z > (min || 9) && c.measureText(t).width > maxW) { z--; c.font = (bold ? 'bold ' : '') + z + 'px' + FF; } return c.font; }
-      function lines(t, maxW, maxH, top) {   // عنوان العمود: حتى ٣ أسطر بأكبر خط يتسع (top: أكبر خط مسموح)
-        var w = t.split(' ');
-        for (var z = top || 22; z >= 10; z--) {
-          c.font = 'bold ' + z + 'px' + FF; var out = [], cur = '';
-          w.forEach(function (x) { var t2 = cur ? cur + ' ' + x : x; if (cur && c.measureText(t2).width > maxW) { out.push(cur); cur = x; } else cur = t2; });
-          out.push(cur);
-          if (out.length <= 3 && out.length * z * 1.2 <= maxH && out.every(function (l) { return c.measureText(l).width <= maxW; })) return { l: out, z: z };
-        }
-        return { l: [t], z: 10 };
+      function lines(t, maxW, maxH, top) {   // عنوان العمود: كل كلمة في سطر (اسم المادة في سطرين واضحين)، بأكبر خط يتسع
+        var w = t.split(' ').filter(Boolean), z = top || 26;
+        c.font = 'bold ' + z + 'px' + FF;
+        var widest = Math.max.apply(null, w.map(function (x) { return c.measureText(x).width; }));
+        if (widest > maxW) z = Math.floor(z * maxW / widest);              // يصغر الخط حتى تتسع أطول كلمة، مهما كان خط الجهاز
+        z = Math.min(z, Math.floor(maxH / (w.length * 1.18)));
+        return { l: w, z: Math.max(z, 7) };
       }
       function cell(xR, y, w, h, bg) { c.fillStyle = bg; c.fillRect(xR - w, y, w, h); c.strokeStyle = BD; c.lineWidth = 1; c.strokeRect(xR - w + 0.5, y + 0.5, w, h); }
       c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
@@ -1569,11 +1568,11 @@
       // الترويسة
       cell(right, y, LABW, HDRH, RED); text('الصف / الشعبة', right - LABW / 2, y + HDRH / 2, '#fff', fit('الصف / الشعبة', LABW - 12, 20, true));
       // خط واحد لكل عناوين الأعمدة: أصغر خط يتسع فيه أطول عنوان
-      var HZ = Math.min.apply(null, p.cols.map(function (nm) { return lines(nm, COLW - 8, HDRH - 12).z; }));
+      var HZ = Math.min.apply(null, p.cols.map(function (nm) { return lines(nm, COLW - 6, HDRH - 14).z; }));
       p.cols.forEach(function (name, i) {
         var xR = right - LABW - COLW * i; cell(xR, y, COLW, HDRH, RED);
-        var L = lines(name, COLW - 8, HDRH - 12, HZ);
-        L.l.forEach(function (ln, j) { text(ln, xR - COLW / 2, y + HDRH / 2 + (j - (L.l.length - 1) / 2) * L.z * 1.2, '#fff', 'bold ' + L.z + 'px' + FF); });
+        var L = lines(name, COLW - 6, HDRH - 14, HZ);
+        L.l.forEach(function (ln, j) { text(ln, xR - COLW / 2, y + HDRH / 2 + (j - (L.l.length - 1) / 2) * L.z * 1.18, '#fff', 'bold ' + L.z + 'px' + FF); });
       });
       y += HDRH;
       var prevG = null;
