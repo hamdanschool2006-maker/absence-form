@@ -2447,13 +2447,18 @@ async function apImage(ex){
     T('الصفوف السابع والثامن والتاسع والعاشر — '+termN,W-M,164,F(1,24),C.ink,'right');
     T('مدرسة الشيخ حمدان بن خميس اليوسفي (٧-١٠) صباحي — من منصة المعلم',W-M,194,F(0,16),C.mu,'right');
     // الجدول
-    const top=214, hdH=70, legH=250, nR=RW.length+2, rowH=Math.max(22,(H-top-hdH-legH)/nR);
+    // ترويسة المواد: كل كلمة من اسم المادة في سطر، بخط واحد لكل الأعمدة يُصغَّر بالقياس حتى تتسع أطول كلمة (لا تداخل على أي جهاز)
+    const top=214, hdH=SB.length>12?118:96, legH=250, nR=RW.length+2, rowH=Math.max(22,(H-top-hdH-legH)/nR);
     const lw=104, cw=(W-2*M-lw)/SB.length, xr=j=>W-M-lw-j*cw;   // حد العمود j من اليمين
     c.fillStyle=C.hd; c.fillRect(M,top,W-2*M,hdH);
-    T('الصف / الشعبة',W-M-lw/2,top+hdH/2,F(1,15),'#fff');
-    SB.forEach((sb,j)=>{ const wd=sb.split(' '), cx=xr(j)-cw/2;
-      if(wd.length>1){ T(wd[0],cx,top+hdH/2-12,fit(wd[0],cw-6,18,1),'#fff'); T(wd.slice(1).join(' '),cx,top+hdH/2+13,fit(wd.slice(1).join(' '),cw-6,18,1),'#fff'); }
-      else T(sb,cx,top+hdH/2,fit(sb,cw-6,18,1),'#fff'); });
+    T('الصف / الشعبة',W-M-lw/2,top+hdH/2,fit('الصف / الشعبة',lw-8,17,1),'#fff');
+    const SBW=SB.map(sb=>sb.split(' ').filter(Boolean));
+    let hz=22; c.font=F(1,hz);
+    const widest=Math.max(...SBW.flat().map(w=>c.measureText(w).width));
+    if(widest>cw-8) hz=Math.floor(hz*(cw-8)/widest);
+    hz=Math.max(7,Math.min(hz,Math.floor((hdH-10)/(Math.max(...SBW.map(w=>w.length))*1.18))));
+    SBW.forEach((wd,j)=>{ const cx=xr(j)-cw/2;
+      wd.forEach((w,k)=>T(w,cx,top+hdH/2+(k-(wd.length-1)/2)*hz*1.18,F(1,hz),'#fff')); });
     let y=top+hdH; const fz=Math.round(Math.min(26,rowH*0.5));
     const tot={S:{},M:{},need:{}};
     RW.forEach((r,i)=>{
