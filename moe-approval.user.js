@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         فحص الرصد (الدرجات والعبارات الوصفية) — الاعتماد الداخلي
 // @namespace    hamdan-school
-// @version      3.2
+// @version      3.3
 // @updateURL    https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @downloadURL  https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @description  يفحص المواد في صفحة الاعتماد الداخلي لصف واحد أو لكل الصفوف، يعتمد المكتمل، ويعدّ الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية لكل شعبة (التقويم المستمر، امتحان نهاية الفصل، العبارات الوصفية)
@@ -102,7 +102,8 @@
   if (window.top !== window.self) return;   // لا يعمل داخل إطار شاشة التخفيض (iframe) في الصفحة نفسها
   var RED = '#7b1c26', CREAM = '#fbf5ea', BD = '#ecdcc0', GREEN = '#1e7d34', MISS = '#b3261e', AMBER = '#b07a00';
   var SKEY = 'hmdBatchV1';
-  var NOTE1 = 'الأرقام الحمراء: عدد الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية.';
+  var NOTE1 = 'الأرقام الحمراء: عدد الطلبة الذين لم تُرصد لهم درجة.';   // تقرير الدرجات (بطلب المستخدم ٢٧/١٢/٢٠٢٦)
+  var NOTE1_DESC = 'الأرقام الحمراء: عدد الطلبة الذين لم تُرصد لهم عبارات وصفية.';   // يظهر فقط إن كان الاختبار المختار «العبارات الوصفية»
   var NOTE2 = 'علامة ✓: الشعبة مكتملة (تم الرصد لجميع طلبتها).';
   var LBL = { wait: ['—', '#999'], run: ['جارٍ الفحص…', AMBER], missing: ['', MISS], done: ['تم اعتمادها ✓', GREEN], already: ['تم اعتمادها ✓', GREEN], manual: ['تحتاج إجراء يدوي', AMBER], error: ['خطأ', MISS], skip: ['لم تُحدَّد', '#999'] };
 
@@ -778,7 +779,7 @@
     if (!entries.length) { alert('لا توجد نتائج بعد.'); return; }
     var p = pivot(entries);
     var S = 2, W = 1080, H = 1920, PAD = 22, T0 = 214, HDRH = 112, MINR = 30, FF = ' Tahoma, Arial';
-    var notes = [[NOTE1, MISS], [NOTE2, GREEN], [NOTE3, GREEN]];
+    var notes = [[/وصفي/.test(sel('الاختبار')) ? NOTE1_DESC : NOTE1, MISS], [NOTE2, GREEN], [NOTE3, GREEN]];
     var footH = 26 + notes.length * 40 + (p.problems.length ? 40 + p.problems.length * 32 : 0) + 14;
     var TB = H - footH, avail = TB - T0 - HDRH;
     var grades = entries.map(function (e) { return e.grade; });
