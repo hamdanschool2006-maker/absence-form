@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         مَدار — سكربتات البوابة التعليمية (الخمسة في واحد)
 // @namespace    https://hamdanschool2006-maker.github.io/absence-form/
-// @version      1.5
+// @version      1.6
 // @description  يجمع سكربتات منصة المعلم الخمسة: الغياب اليومي، ورصد الدرجات، وغياب الامتحانات، والاستبانات، وفحص الاعتماد الداخلي، وتنزيل كشوفات مراجعة الدرجات. كل جزء يعمل في صفحته فقط.
 // @updateURL    https://hamdanschool2006-maker.github.io/absence-form/madar-moe.user.js
 // @downloadURL  https://hamdanschool2006-maker.github.io/absence-form/madar-moe.user.js
@@ -771,7 +771,6 @@
   var RED = '#7b1c26', CREAM = '#fbf5ea', BD = '#ecdcc0', GREEN = '#1e7d34', MISS = '#b3261e', AMBER = '#b07a00';
   var SKEY = 'hmdBatchV1';
   var NOTE1 = 'الأرقام الحمراء: عدد الطلبة الذين لم تُرصد لهم درجة.';   // تقرير الدرجات (بطلب المستخدم ٢٧/١٢/٢٠٢٦)
-  var NOTE1_DESC = 'الأرقام الحمراء: عدد الطلبة الذين لم تُرصد لهم عبارات وصفية.';   // يظهر فقط إن كان الاختبار المختار «العبارات الوصفية»
   var NOTE2 = 'علامة ✓: الشعبة مكتملة (تم الرصد لجميع طلبتها).';
   var LBL = { wait: ['—', '#999'], run: ['جارٍ الفحص…', AMBER], missing: ['', MISS], done: ['تم اعتمادها ✓', GREEN], already: ['تم اعتمادها ✓', GREEN], manual: ['تحتاج إجراء يدوي', AMBER], error: ['خطأ', MISS], skip: ['لم تُحدَّد', '#999'] };
 
@@ -1218,7 +1217,7 @@
       body += subjPicker();
     } else {
       body += pivotHtml(list);
-      if (list.length) body += '<div style="margin-top:10px;font-size:13px;line-height:1.8"><b style="color:' + MISS + '">الأرقام الحمراء:</b> عدد الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية. <b style="color:' + GREEN + '">✓</b> الشعبة مكتملة. <b style="color:' + GREEN + '">معتمدة</b>: تم اعتماد المادة.</div>';
+      if (list.length) body += '<div style="margin-top:10px;font-size:13px;line-height:1.8"><b style="color:' + MISS + '">الأرقام الحمراء:</b> عدد الطلبة الذين لم تُرصد لهم درجة. <b style="color:' + GREEN + '">✓</b> الشعبة مكتملة. <b style="color:' + GREEN + '">معتمدة</b>: تم اعتماد المادة.</div>';
       if (view.mode === 'paused') body = '<div style="background:#fff4e0;border:1px solid #f0c987;border-radius:12px;padding:12px 14px;margin-bottom:10px;line-height:1.8"><b>توقف الفحص مؤقتًا:</b> منع المتصفح نافذة التقرير. اضغط «متابعة الفحص» لإكماله.<br>' +
         '<span style="font-size:13px;color:#555">لتجنّب التوقف: إعدادات فايرفوكس ← الخصوصية والأمان ← الأذونات ← «حظر النوافذ المنبثقة» ← استثناءات ← أضف moe.gov.om واختر «سماح».</span></div>' + body;
     }
@@ -1436,7 +1435,7 @@
     p.rows.forEach(function (r) { out.push([r.label].concat(r.cells.map(function (c) { return c.t; })).join('\t')); });
     if (p.tot) out.push(['المجموع'].concat(p.tot).join('\t'));
     if (p.problems.length) out.push('', 'تحتاج متابعة:', p.problems.join('\n'));
-    out.push('', 'الأرقام: عدد الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية — ✓: الشعبة مكتملة — معتمدة: تم اعتماد المادة');
+    out.push('', 'الأرقام: عدد الطلبة الذين لم تُرصد لهم درجة — ✓: الشعبة مكتملة — معتمدة: تم اعتماد المادة');
     return out.join('\n');
   }
 
@@ -1447,7 +1446,7 @@
     if (!entries.length) { alert('لا توجد نتائج بعد.'); return; }
     var p = pivot(entries);
     var S = 2, W = 1080, H = 1920, PAD = 22, T0 = 214, HDRH = 112, MINR = 30, FF = ' Tahoma, Arial';
-    var notes = [[/وصفي/.test(sel('الاختبار')) ? NOTE1_DESC : NOTE1, MISS], [NOTE2, GREEN], [NOTE3, GREEN]];
+    var notes = [[NOTE1, MISS], [NOTE2, GREEN], [NOTE3, GREEN]];
     var footH = 26 + notes.length * 40 + (p.problems.length ? 40 + p.problems.length * 32 : 0) + 14;
     var TB = H - footH, avail = TB - T0 - HDRH;
     var grades = entries.map(function (e) { return e.grade; });
@@ -1551,7 +1550,7 @@
   // ---------- floating button + resume after reloads ----------
   var fab = document.createElement('button');
   fab.type = 'button';
-  fab.title = 'فحص الرصد: الطلبة الذين لم تُرصد لهم درجة أو عبارات وصفية';
+  fab.title = 'فحص الرصد: الطلبة الذين لم تُرصد لهم درجة';
   fab.textContent = 'فحص الرصد';
   fab.style.cssText = 'position:fixed;bottom:22px;left:22px;z-index:2147483646;background:' + RED + ';color:#fff;border:0;border-radius:28px;padding:12px 20px;font:bold 15px Tahoma,Arial;box-shadow:0 6px 18px rgba(0,0,0,.3);cursor:pointer';
   fab.onclick = function () {
