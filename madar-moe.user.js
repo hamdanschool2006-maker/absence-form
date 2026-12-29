@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         مَدار — سكربتات البوابة التعليمية (الخمسة في واحد)
 // @namespace    https://hamdanschool2006-maker.github.io/absence-form/
-// @version      1.9
+// @version      2.0
 // @description  يجمع سكربتات منصة المعلم الستة: الغياب اليومي، ورصد الدرجات، وغياب الامتحانات، والاستبانات، وفحص الاعتماد الداخلي، وتنزيل كشوفات مراجعة الدرجات. كل جزء يعمل في صفحته فقط.
 // @updateURL    https://hamdanschool2006-maker.github.io/absence-form/madar-moe.user.js
 // @downloadURL  https://hamdanschool2006-maker.github.io/absence-form/madar-moe.user.js
@@ -1939,12 +1939,28 @@
     window.confirm = function () { return true; };
     window.alert = function (m) { alerts.push(String(m)); };
     try {
+      var before = clickables();
       x.a.click();
       for (var i = 0; i < 60 && !leaving; i++) {
         await sleep(500);
-        if (i % 4 === 3) await okDlg();
         var y = linkOf(name);
         if (y && !y.approved) return { ok: true, m: 'أُلغي الاعتماد ✓' };
+        // قد تظهر شاشة منبثقة (الطلبة المخفضون/الحرمان) فيها «حفظ» و«الغاء»: يُضغط «حفظ» ليُحفظ الإلغاء (بطلب المستخدم)
+        var sb = i >= 2 ? reduceSaveBtn(before) : null;
+        if (sb) {
+          await sleep(600); sb = reduceSaveBtn(before) || sb;
+          RL.save = null; RL.undo = null;
+          var rr = await clickReduceSave(sb);
+          if (rr === 'reload' || leaving) return { reload: true };
+          for (var j = 0; j < 30 && !leaving; j++) {
+            await sleep(500);
+            var z = linkOf(name);
+            if (z && !z.approved) return { ok: true, m: 'أُلغي الاعتماد ✓ (بعد حفظ الشاشة المنبثقة)' };
+          }
+          if (leaving) return { reload: true };
+          return { ok: true, m: 'ضُغط «حفظ» في الشاشة المنبثقة — تحقّق من الحالة بعد «عرض»' };
+        }
+        if (i % 4 === 3) await okDlg();
       }
     } finally { window.confirm = oldConfirm; window.alert = oldAlert; }
     if (leaving) return { reload: true };
