@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         فحص الرصد (الدرجات والعبارات الوصفية) — الاعتماد الداخلي
 // @namespace    hamdan-school
-// @version      3.5
+// @version      3.6
 // @updateURL    https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @downloadURL  https://hamdanschool2006-maker.github.io/absence-form/moe-approval.user.js
 // @description  يفحص المواد في صفحة الاعتماد الداخلي لصف واحد أو لكل الصفوف، يعتمد المكتمل، ويعدّ الطلبة الذين لم تُرصد لهم درجة لكل شعبة (التقويم المستمر، امتحان نهاية الفصل)
@@ -170,7 +170,7 @@
   }
   function subjPicker() {
     var subs = readSubjects();
-    if (!subs.length) return '<div style="margin:10px 0 4px;color:#777;font-size:13px">لتظهر المواد هنا: اختر الصف والاختبار في الصفحة واضغط «عرض»، ثم افتح «فحص الرصد».</div>';
+    if (!subs.length) return '<div style="margin:10px 0 4px;color:#777;font-size:13px">لتظهر المواد هنا: اختر الصف والاختبار في الصفحة واضغط «عرض»، ثم افتح «اعتماد الدرجات».</div>';
     var pend = subs.filter(function (x) { return x.pending; });
     var h = '<div style="margin:12px 0 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>المواد التي تحتاج اعتمادًا (' + pend.length + '):</b>' +
       (pend.length ? '<a href="#" id="hsAll" style="font-size:13px;color:' + RED + '">تحديد الكل</a><a href="#" id="hsNone" style="font-size:13px;color:' + RED + '">إلغاء التحديد</a>' : '') + '</div>';
@@ -514,7 +514,7 @@
     P.style.cssText = 'position:fixed;top:24px;left:50%;transform:translateX(-50%);width:min(1100px,97vw);max-height:90vh;display:flex;flex-direction:column;background:#fff;color:#222;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);z-index:2147483647;font-family:Tahoma,Arial,sans-serif;overflow:hidden;border:2px solid ' + RED;
     P.innerHTML =
       '<div style="background:' + RED + ';color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center">' +
-        '<b style="font-size:17px">فحص الرصد ← الاعتماد الداخلي</b><span id="hx" style="cursor:pointer;font-size:24px;line-height:1">✕</span></div>' +
+        '<b style="font-size:17px">اعتماد الدرجات ← الاعتماد الداخلي</b><span id="hx" style="cursor:pointer;font-size:24px;line-height:1">✕</span></div>' +
       '<div id="hsub" style="padding:12px 18px 4px;font-size:15px"></div>' +
       '<div id="hlist" style="overflow:auto;padding:8px 18px;flex:1"></div>' +
       '<div id="hfoot" style="padding:10px 18px 14px;display:grid;gap:8px"></div>';
@@ -528,6 +528,7 @@
 
   function ui() {
     ensurePanel();
+    if (view.mode === 'idle' && view.action !== 'approve') { if (view.action === 'unapprove') uForm(); else uChoice(); return; }
     var multi = view.multi;
     $('hsub').innerHTML = (multi ? '' : 'الصف <b>' + esc(view.results[0] ? view.results[0].grade : sel('الصف')) + '</b> — ') +
       esc(sel('الفصل الدراسي')) + ' — <b>' + esc(sel('الاختبار')) + '</b>' +
@@ -558,7 +559,7 @@
     var f = '';
     if (view.mode === 'idle') {
       f = '<button id="hgo1" style="' + BTNP + '">فحص هذا الصف</button>' +
-        (gradeOptions().length > 1 ? '<button id="hgoA" style="' + BTNP + ';background:#5a141c">فحص كل الصفوف المحددة</button>' : '');
+        (gradeOptions().length > 1 ? '<button id="hgoA" style="' + BTNP + ';background:#5a141c">فحص كل الصفوف المحددة</button>' : '') + '<a href="#" id="hback" style="text-align:center;font-size:13px;color:#777">→ رجوع</a>';
     } else if (view.mode === 'single' || view.mode === 'batch') {
       f = '<button id="hstop" style="' + BTNP + ';background:#888">إيقاف الفحص</button>';
     } else if (view.mode === 'paused') {
@@ -576,6 +577,7 @@
     if ((b = $('hsAll'))) b.onclick = function (e) { e.preventDefault(); [].forEach.call(P.querySelectorAll('.hs'), function (c) { c.checked = true; }); };
     if ((b = $('hsNone'))) b.onclick = function (e) { e.preventDefault(); [].forEach.call(P.querySelectorAll('.hs'), function (c) { c.checked = false; }); };
     if ((b = $('hgoA'))) b.onclick = startBatch;
+    if ((b = $('hback'))) b.onclick = function (e) { e.preventDefault(); view.action = null; ui(); };
     if ((b = $('hstop'))) b.onclick = stopAll;
     if ((b = $('hres'))) b.onclick = resume;
     if ((b = $('hcp'))) b.onclick = function () {
@@ -593,6 +595,9 @@
     };
   }
   function onClose() {
+    var u = uload();
+    if (u && u.active) { if (!confirm('إلغاء الاعتماد ما زال يعمل. هل تريد إيقافه؟')) return; }
+    usave(null);
     var st = load();
     if (st && st.active) {
       if (!confirm('الفحص ما زال يعمل. هل تريد إيقافه؟')) return;
@@ -880,9 +885,10 @@
   }
 
   // ---------- إلغاء اعتماد مادة (٢٩/١٢/٢٠٢٦ بطلب المستخدم) ----------
-  // يختار المستخدم في الصفحة الفصل الدراسي والاختبار، ثم في اللوحة الصف (أو عدة صفوف) والمادة،
-  // فيضغط السكربت «الغاء اعتماد النتيجة» للمادة ضغطًا حقيقيًا ويقبل رسائل التأكيد، ثم يتحقق أنها صارت «اعتمد النتيجة».
-  var UKEY = 'hmdUnapV1', UP = null;
+  // اللوحة نفسها («اعتماد الدرجات») تبدأ باختيار «اعتماد» أو «إلغاء اعتماد». في الإلغاء يختار المستخدم
+  // الصف (أو عدة صفوف) والمادة، فيضغط السكربت «الغاء اعتماد النتيجة» ضغطًا حقيقيًا ويقبل رسائل التأكيد،
+  // ثم يتحقق أنها صارت «اعتمد النتيجة». التنقل بين الصفوف عبر sessionStorage (hmdUnapV1).
+  var UKEY = 'hmdUnapV1';
   function uload() { try { return JSON.parse(sessionStorage.getItem(UKEY) || 'null'); } catch (e) { return null; } }
   function usave(s) { try { if (s) sessionStorage.setItem(UKEY, JSON.stringify(s)); else sessionStorage.removeItem(UKEY); } catch (e) {} }
   function subjLinks() {
@@ -892,56 +898,74 @@
     });
   }
   function linkOf(name) { return subjLinks().filter(function (x) { return norm(x.name) === norm(name); })[0] || null; }
-  function upanel(html) {
-    if (!UP || !document.body.contains(UP)) {
-      UP = document.createElement('div'); UP.setAttribute('dir', 'rtl');
-      UP.style.cssText = 'position:fixed;top:24px;left:50%;transform:translateX(-50%);width:min(760px,96vw);max-height:90vh;overflow:auto;background:#fff;color:#222;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);z-index:2147483647;font-family:Tahoma,Arial,sans-serif;border:2px solid #444';
-      document.body.appendChild(UP);
-    }
-    UP.innerHTML = '<div style="background:#444;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">إلغاء اعتماد مادة</b><span id="ux" style="cursor:pointer;font-size:24px;line-height:1">✕</span></div><div style="padding:14px 18px;line-height:1.9">' + html + '</div>';
-    UP.querySelector('#ux').onclick = function () {
-      var s = uload();
-      if (s && s.active && !confirm('الإلغاء ما زال يعمل. هل تريد إيقافه؟')) return;
-      usave(null); UP.remove(); UP = null;
-    };
+  var CHIP = 'background:' + CREAM + ';border:1px solid ' + BD + ';border-radius:20px;padding:6px 14px;cursor:pointer';
+  var BTNG = BTNP + ';background:#5a141c';
+  // شاشة البداية: اعتماد أو إلغاء اعتماد
+  function uChoice() {
+    $('hsub').innerHTML = 'الصف <b>' + esc(sel('الصف') || '—') + '</b> — ' + esc(sel('الفصل الدراسي')) + ' — <b>' + esc(sel('الاختبار')) + '</b>';
+    $('hlist').innerHTML = '<div style="padding:8px 0 4px;font-size:16px;font-weight:bold">ماذا تريد؟</div>' +
+      '<ul style="margin:6px 0;padding-right:20px;line-height:1.9"><li><b>اعتماد</b>: يفحص المواد، ويعتمد المكتمل، ويعدّ الطلبة الذين لم تُرصد لهم درجة.</li>' +
+      '<li><b>إلغاء اعتماد</b>: يلغي اعتماد مادة أو أكثر لصف أو لعدة صفوف.</li></ul>';
+    $('hfoot').innerHTML = '<button id="uA" style="' + BTNP + '">اعتماد</button><button id="uU" style="' + BTNG + '">إلغاء اعتماد</button>';
+    $('uA').onclick = function () { view.action = 'approve'; ui(); };
+    $('uU').onclick = function () { view.action = 'unapprove'; ui(); };
   }
-  function uform() {
+  function uForm() {
     var gs = gradeOptions(), cur = sel('الصف'), links = subjLinks();
-    var h = '<div>الفصل الدراسي: <b>' + esc(sel('الفصل الدراسي') || '—') + '</b> — الاختبار: <b>' + esc(sel('الاختبار') || '—') + '</b>' +
-      '<div style="font-size:12px;color:#777">لتغييرهما: اخترهما في الصفحة واضغط «عرض» ثم افتح هذه اللوحة من جديد.</div></div>';
-    h += '<div style="margin-top:10px"><b>الصف:</b></div><div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0">' + gs.map(function (g) {
-      return '<label style="background:' + CREAM + ';border:1px solid ' + BD + ';border-radius:20px;padding:6px 14px;cursor:pointer"><input type="checkbox" class="ug" value="' + esc(g) + '"' + (norm(g) === norm(cur) ? ' checked' : '') + '> ' + esc(g) + '</label>';
+    $('hsub').innerHTML = 'الصف <b>' + esc(cur || '—') + '</b> — ' + esc(sel('الفصل الدراسي')) + ' — <b>' + esc(sel('الاختبار')) + '</b>';
+    var h = '<div style="padding:6px 0 4px;line-height:1.9">اختر طريقة إلغاء الاعتماد:<ul style="margin:6px 0;padding-right:20px">' +
+      '<li><b>إلغاء اعتماد هذا الصف</b>: للصف المعروض الآن (' + esc(cur || '—') + ').</li>' +
+      '<li><b>إلغاء اعتماد الصفوف المحددة</b>: ينتقل وحده بين الصفوف المحددة أدناه.</li></ul></div>';
+    if (gs.length) h += '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px">' + gs.map(function (g) {
+      return '<label style="' + CHIP + '"><input type="checkbox" class="ug" value="' + esc(g) + '" checked> ' + esc(g) + '</label>';
     }).join('') + '</div>';
     if (!links.length) {
-      h += '<div style="color:' + MISS + ';font-weight:bold;margin-top:8px">لا توجد مواد ظاهرة. اختر الصف والفصل والاختبار في الصفحة واضغط «عرض»، ثم افتح هذه اللوحة.</div>';
-      upanel(h); return;
+      h += '<div style="margin:10px 0 4px;color:#777;font-size:13px">لتظهر المواد هنا: اختر الصف والاختبار في الصفحة واضغط «عرض»، ثم افتح «اعتماد الدرجات».</div>';
+    } else {
+      var ap = links.filter(function (x) { return x.approved; });
+      h += '<div style="margin:12px 0 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>المواد المعتمدة (' + ap.length + '): حدّد ما تريد إلغاء اعتماده</b>' +
+        (ap.length ? '<a href="#" id="usAll" style="font-size:13px;color:' + RED + '">تحديد الكل</a><a href="#" id="usNone" style="font-size:13px;color:' + RED + '">إلغاء التحديد</a>' : '') + '</div>';
+      if (!ap.length) h += '<div style="color:#777;font-weight:bold">لا توجد مادة معتمدة في هذا الصف.</div>';
+      h += '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px">' + sortSubj(links.map(function (x) { return x.name; })).map(function (n) {
+        var x = links.filter(function (y) { return y.name === n; })[0];
+        if (!x.approved) return '<span style="background:#f3f3f3;border:1px solid #ddd;border-radius:20px;padding:6px 14px;color:#888;font-size:13px">' + esc(n) + ' — غير معتمدة</span>';
+        return '<label style="' + CHIP + '"><input type="checkbox" class="us" value="' + esc(n) + '"> ' + esc(n) + '</label>';
+      }).join('') + '</div><div style="font-size:12px;color:#777">في «الصفوف المحددة» تُلغى المواد المحددة في كل صف إن كانت معتمدة فيه.</div>';
     }
-    h += '<div style="margin-top:10px"><b>المادة المراد إلغاء اعتمادها:</b></div><div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0">' + sortSubj(links.map(function (x) { return x.name; })).map(function (n) {
-      var x = links.filter(function (y) { return y.name === n; })[0];
-      return '<label style="background:' + (x.approved ? '#eef6ef' : '#f3f3f3') + ';border:1px solid ' + BD + ';border-radius:20px;padding:6px 14px;cursor:pointer"><input type="checkbox" class="us" value="' + esc(n) + '"> ' + esc(n) +
-        (x.approved ? ' <span style="color:' + GREEN + ';font-size:12px">معتمدة</span>' : ' <span style="color:#999;font-size:12px">غير معتمدة</span>') + '</label>';
-    }).join('') + '</div><div style="font-size:12px;color:#777">الحالة الظاهرة للصف المعروض الآن. في الصفوف الأخرى تُلغى المادة نفسها إن كانت معتمدة.</div>';
-    h += '<button id="ugo" style="' + BTNP + ';background:#444;margin-top:12px">إلغاء اعتماد المحدد</button>';
-    upanel(h);
-    UP.querySelector('#ugo').onclick = function () {
-      var grades = [].slice.call(UP.querySelectorAll('.ug:checked')).map(function (c) { return c.value; });
-      var subs = [].slice.call(UP.querySelectorAll('.us:checked')).map(function (c) { return c.value; });
-      if (!grades.length) { alert('اختر صفًا واحدًا على الأقل.'); return; }
-      if (!subs.length) { alert('اختر مادة واحدة على الأقل.'); return; }
-      if (!confirm('سيُلغى اعتماد:\n' + subs.join('، ') + '\nفي الصفوف: ' + grades.join('، ') + '\n' + sel('الفصل الدراسي') + ' — ' + sel('الاختبار') + '\n\nمتابعة؟')) return;
-      var shownNow = grades.length && norm(sel('الصف')) === norm(grades[0]);
-      usave({ active: true, grades: grades, idx: 0, term: sel('الفصل الدراسي'), exam: sel('الاختبار'), subs: subs, phase: shownNow ? 'shown' : 'select', loads: 0, log: [] });
-      udrive();
-    };
+    $('hlist').innerHTML = h;
+    $('hfoot').innerHTML = '<button id="ugo1" style="' + BTNG + '">إلغاء اعتماد هذا الصف</button>' +
+      (gs.length > 1 ? '<button id="ugoA" style="' + BTNG + ';background:#3d0d13">إلغاء اعتماد الصفوف المحددة</button>' : '') +
+      '<a href="#" id="uback" style="text-align:center;font-size:13px;color:#777">→ رجوع</a>';
+    var b;
+    if ((b = $('usAll'))) b.onclick = function (e) { e.preventDefault(); [].forEach.call(P.querySelectorAll('.us'), function (c) { c.checked = true; }); };
+    if ((b = $('usNone'))) b.onclick = function (e) { e.preventDefault(); [].forEach.call(P.querySelectorAll('.us'), function (c) { c.checked = false; }); };
+    $('uback').onclick = function (e) { e.preventDefault(); view.action = null; ui(); };
+    $('ugo1').onclick = function () { uStart([cur]); };
+    if ((b = $('ugoA'))) b.onclick = function () { uStart([].slice.call(P.querySelectorAll('.ug:checked')).map(function (c) { return c.value; })); };
   }
-  function ureport(s, prog) {
+  function uStart(grades) {
+    var subs = [].slice.call(P.querySelectorAll('.us:checked')).map(function (c) { return c.value; });
+    if (!grades.length || !grades[0]) { alert('اختر صفًا واحدًا على الأقل.'); return; }
+    if (!subs.length) { alert('حدّد مادة واحدة على الأقل.'); return; }
+    if (!confirm('سيُلغى اعتماد:\n' + subs.join('، ') + '\nفي ' + (grades.length > 1 ? 'الصفوف: ' : 'الصف ') + grades.join('، ') + '\n' + sel('الفصل الدراسي') + ' — ' + sel('الاختبار') + '\n\nمتابعة؟')) return;
+    var shownNow = norm(sel('الصف')) === norm(grades[0]) && subjLinks().length > 0;
+    usave({ active: true, grades: grades, idx: 0, term: sel('الفصل الدراسي'), exam: sel('الاختبار'), subs: subs, phase: shownNow ? 'shown' : 'select', loads: 0, log: [], done: {} });
+    udrive();
+  }
+  function uReport(s, prog) {
+    ensurePanel();
+    $('hsub').innerHTML = '<b>إلغاء اعتماد</b> — ' + esc(s.term) + ' — <b>' + esc(s.exam) + '</b>' +
+      (prog ? '<div style="color:' + AMBER + ';font-weight:bold;font-size:14px;margin-top:6px">' + esc(prog) + '</div>' : '');
+    var th = 'padding:7px 8px;border:1px solid ' + BD + ';background:' + RED + ';color:#fff;font-size:13px', td = 'padding:7px 8px;border:1px solid ' + BD + ';font-size:14px';
     var rows = s.log.map(function (l) {
       var c = l.ok === true ? GREEN : (l.ok === false ? MISS : '#777');
-      return '<tr><td style="padding:6px 8px;border:1px solid ' + BD + '">' + esc(l.g) + '</td><td style="padding:6px 8px;border:1px solid ' + BD + '">' + esc(l.s) + '</td><td style="padding:6px 8px;border:1px solid ' + BD + ';color:' + c + ';font-weight:bold">' + esc(l.m) + '</td></tr>';
+      return '<tr><td style="' + td + ';font-weight:bold">' + esc(l.g) + '</td><td style="' + td + '">' + esc(l.s) + '</td><td style="' + td + ';color:' + c + ';font-weight:bold">' + esc(l.m) + '</td></tr>';
     }).join('');
-    upanel((prog ? '<div style="color:' + AMBER + ';font-weight:bold">' + esc(prog) + '</div>' : '<div style="font-weight:bold">انتهى.</div>') +
-      '<div style="font-size:13px;color:#555">' + esc(s.term) + ' — ' + esc(s.exam) + '</div>' +
-      (rows ? '<table style="border-collapse:collapse;width:100%;margin-top:8px"><tr><th style="padding:6px 8px;border:1px solid ' + BD + ';background:#444;color:#fff">الصف</th><th style="padding:6px 8px;border:1px solid ' + BD + ';background:#444;color:#fff">المادة</th><th style="padding:6px 8px;border:1px solid ' + BD + ';background:#444;color:#fff">النتيجة</th></tr>' + rows + '</table>' : ''));
+    $('hlist').innerHTML = rows ? '<table style="border-collapse:collapse;width:100%;background:#fff"><tr><th style="' + th + '">الصف</th><th style="' + th + '">المادة</th><th style="' + th + '">النتيجة</th></tr>' + rows + '</table>' : '<div style="color:#777">جارٍ البدء…</div>';
+    $('hfoot').innerHTML = prog ? '<button id="ustop" style="' + BTNP + ';background:#888">إيقاف</button>' : '<button id="unew" style="' + BTN + '">رجوع إلى البداية</button>';
+    var b;
+    if ((b = $('ustop'))) b.onclick = function () { var x = uload(); if (x) { x.active = false; usave(null); uReport(x, ''); } };
+    if ((b = $('unew'))) b.onclick = function () { view = { results: [], current: null, mode: 'idle', progress: '', multi: false }; ui(); };
   }
   async function unapprove(name) {
     var x = linkOf(name);
@@ -965,14 +989,14 @@
   async function udrive() {
     var s = uload();
     if (!s || !s.active) return;
-    if (s.idx >= s.grades.length) { s.active = false; usave(null); ureport(s, ''); return; }
+    if (s.idx >= s.grades.length) { s.active = false; usave(null); uReport(s, ''); return; }
     var g = s.grades[s.idx];
-    ureport(s, 'الصف ' + g + ' (' + (s.idx + 1) + ' من ' + s.grades.length + ')…');
+    uReport(s, 'الصف ' + g + ' (' + (s.idx + 1) + ' من ' + s.grades.length + ')…');
     s.loads = (s.loads || 0) + 1;
     if (s.loads > 10) { s.log.push({ g: g, s: '—', ok: false, m: 'تعذّر عرض هذا الصف' }); s.idx++; s.phase = 'select'; s.loads = 0; usave(s); return udrive(); }
     usave(s);
     await sleep(700);
-    if (leaving) return;
+    if (leaving || !uload()) return;
     var want = [['الصف', g], ['الفصل الدراسي', s.term], ['الاختبار', s.exam]];
     for (var i = 0; i < want.length; i++) {
       var se = selEl(want[i][0]);
@@ -998,11 +1022,11 @@
       if (leaving) return;
     }
     for (var w2 = 0; w2 < 20 && !subjLinks().length; w2++) await sleep(500);
-    s.done = s.done || {};
     for (var k = 0; k < s.subs.length; k++) {
       var key = g + '|' + s.subs[k];
       if (s.done[key]) continue;
-      ureport(s, 'الصف ' + g + ' — جارٍ إلغاء اعتماد: ' + s.subs[k]);
+      if (!uload()) return;   // أُوقف
+      uReport(s, 'الصف ' + g + ' — جارٍ إلغاء اعتماد: ' + s.subs[k]);
       s.done[key] = 1; usave(s);   // محاولة واحدة لكل مادة حتى لو أُعيد تحميل الصفحة
       var res = await unapprove(s.subs[k]);
       if (res.reload) { s.phase = 'select'; s.loads = 0; s.log.push({ g: g, s: s.subs[k], ok: null, m: 'أُعيد تحميل الصفحة، تحقّق من حالتها' }); usave(s); return; }
@@ -1012,33 +1036,22 @@
     s.idx++; s.phase = 'select'; s.loads = 0; usave(s);
     return udrive();
   }
-  var ufab = document.createElement('button');
-  ufab.type = 'button';
-  ufab.textContent = 'إلغاء اعتماد';
-  ufab.title = 'إلغاء اعتماد مادة لصف أو لعدة صفوف';
-  ufab.style.cssText = 'position:fixed;bottom:80px;left:22px;z-index:2147483646;background:#444;color:#fff;border:0;border-radius:28px;padding:10px 18px;font:bold 14px Tahoma,Arial;box-shadow:0 6px 18px rgba(0,0,0,.3);cursor:pointer';
-  ufab.onclick = function () {
-    var s = uload();
-    if (s && s.active) { ureport(s, 'يعمل…'); return; }
-    if (load() && load().active) { alert('فحص الرصد يعمل الآن. انتظر حتى ينتهي.'); return; }
-    uform();
-  };
 
   // ---------- floating button + resume after reloads ----------
   var fab = document.createElement('button');
   fab.type = 'button';
-  fab.title = 'فحص الرصد: الطلبة الذين لم تُرصد لهم درجة';
-  fab.textContent = 'فحص الرصد';
+  fab.title = 'اعتماد الدرجات أو إلغاء اعتمادها، وإحصائية الطلبة الذين لم تُرصد لهم درجة';
+  fab.textContent = 'اعتماد الدرجات';
   fab.style.cssText = 'position:fixed;bottom:22px;left:22px;z-index:2147483646;background:' + RED + ';color:#fff;border:0;border-radius:28px;padding:12px 20px;font:bold 15px Tahoma,Arial;box-shadow:0 6px 18px rgba(0,0,0,.3);cursor:pointer';
   fab.onclick = function () {
     if (typeof WebForm_DoCallback !== 'function') { alert('الصفحة لم تكتمل بعد، انتظر قليلًا ثم حاول مرة أخرى.'); return; }
+    var us = uload(); if (us && us.active) { uReport(us, 'يعمل…'); return; }
     var st = load();
     if (st) { syncView(st); return; }
     if (view.mode === 'idle' || view.mode === 'done') { if (view.mode !== 'done') view = { results: [], current: null, mode: 'idle', progress: '', multi: false }; }
     ui();
   };
   document.body.appendChild(fab);
-  document.body.appendChild(ufab);
 
   (async function boot() {
     var r0 = rload();
@@ -1052,7 +1065,7 @@
       await okDlg();
     }
     var u0 = uload();
-    if (u0 && u0.active) { setTimeout(udrive, 600); return; }
+    if (u0 && u0.active) { ensurePanel(); setTimeout(udrive, 600); return; }
     var st0 = load();
     if (st0) {
       if (st0.active && !st0.paused) setTimeout(drive, 600);
